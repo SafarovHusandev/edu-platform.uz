@@ -33,6 +33,7 @@ import { QuizAccessError } from '@/components/quizzes/quiz-access-error';
 import {
   isAttemptExpiredError,
   isWrongGradeError,
+  saveAttemptDraft,
   useQuiz,
   useStartAttempt,
   useSubmitAttempt,
@@ -49,7 +50,48 @@ import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { formatDuration, formatTashkentDateTime } from '@/lib/format';
 import { QUIZ_MAX_REWARD, PREMIUM_DIAMOND_MULTIPLIER } from '@/lib/gamification';
-import type { Attempt, AttemptAnswer } from '@/types';
+import type { Attempt, AttemptAnswer, Question } from '@/types';
+
+type UiAnswers = Record<string, number | string>;
+
+// Javob o'zgargandan keyin serverga saqlashgacha kutiladigan vaqt (ochiq savolda
+// har harf uchun so'rov ketmasin)
+const DRAFT_SAVE_DELAY_MS = 1500;
+
+// UI javoblarini backend formatiga o'tkazadi: true_false UI ichida variant indeksi
+// (0="To'g'ri", 1="Noto'g'ri") sifatida saqlanadi, backend esa boolean kutadi.
+// onlyAnswered — faqat belgilangan savollar (serverga oraliq saqlash uchun)
+function toAnswerPayload(
+  questions: Question[],
+  answers: UiAnswers,
+  onlyAnswered = false
+): AttemptAnswer[] {
+  const payload: AttemptAnswer[] = [];
+  for (const q of questions) {
+    const value = answers[q._id];
+    const answered = value !== undefined && value !== '';
+    if (onlyAnswered && !answered) continue;
+    if (q.type === 'true_false') {
+      payload.push({ questionId: q._id, givenAnswer: value === 0 });
+    } else {
+      payload.push({
+        questionId: q._id,
+        givenAnswer: value ?? (q.type === 'open_ended' ? '' : -1),
+      });
+    }
+  }
+  return payload;
+}
+
+// Serverda saqlangan javoblarni UI formatiga qaytaradi
+function fromServerDraft(draft: Attempt['draftAnswers']): UiAnswers {
+  const result: UiAnswers = {};
+  for (const item of draft ?? []) {
+    const value = item.givenAnswer;
+    result[item.question] = typeof value === 'boolean' ? (value ? 0 : 1) : value;
+  }
+  return result;
+}
 
 // Belgilangan javoblar tab sessiyasida saqlanadi (sessionStorage): sahifa yangilansa
 // yo'qolmaydi, brauzer/tab yopilganda esa avtomatik tozalanadi
@@ -154,7 +196,8 @@ export default function TakeQuizPage({ params }: PageProps) {
     finished || expiredMessage ? null : (activeAttempt ?? inProgressFromServer);
   const attemptId = effectiveAttempt?._id ?? null;
 
-  // Urinish ochilganda saqlangan javoblarni bir marta tiklaymiz
+  // Urinish ochilganda saqlangan javoblarni bir marta tiklaymiz: avval shu tabdagi
+  // (sessionStorage), bo'lmasa serverdagi — masalan boshqa qurilma/brauzerdan qaytganda
   const [restoredFor, setRestoredFor] = useState<string | null>(null);
   if (attemptId && restoredFor !== attemptId) {
     setRestoredFor(attemptId);
@@ -162,6 +205,8 @@ export default function TakeQuizPage({ params }: PageProps) {
     if (draft) {
       setAnswers(draft.answers ?? {});
       setCurrentIndex(draft.currentIndex ?? 0);
+    } else if (effectiveAttempt?.draftAnswers?.length) {
+      setAnswers(fromServerDraft(effectiveAttempt.draftAnswers));
     }
   }
 
@@ -185,6 +230,39 @@ export default function TakeQuizPage({ params }: PageProps) {
       // saqlash imkoni yo'q — test baribir ishlayveradi
     }
   }, [attemptId, restoredFor, answers, currentIndex]);
+
+  // Javoblarni serverga ham saqlab boramiz: o'quvchi testni yubormay ketsa (tab yopildi,
+  // internet uzildi), vaqt tugagach backend shular bo'yicha baholaydi. Sahifa
+  // yashirinayotganda (tab yopilishi, ilovaga o'tish) kutmasdan darhol yuboriladi
+  const lastSavedRef = useRef<{ attemptId: string; json: string } | null>(null);
+  const quizQuestions = quiz?.questions;
+  const submitting = submitAttempt.isPending;
+  useEffect(() => {
+    if (!attemptId || restoredFor !== attemptId || submitting || !quizQuestions) return;
+    const payload = toAnswerPayload(quizQuestions, answers, true);
+    const json = JSON.stringify(payload);
+    const last = lastSavedRef.current?.attemptId === attemptId ? lastSavedRef.current : null;
+    // O'zgarmagan bo'lsa, yoki hali hech narsa belgilanmagan bo'lsa — yubormaymiz
+    if (last ? last.json === json : payload.length === 0) return;
+
+    let done = false;
+    const save = () => {
+      if (done) return;
+      done = true;
+      void saveAttemptDraft(attemptId, payload).then((ok) => {
+        if (ok) lastSavedRef.current = { attemptId, json };
+      });
+    };
+    const timer = setTimeout(save, DRAFT_SAVE_DELAY_MS);
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, [attemptId, restoredFor, answers, quizQuestions, submitting]);
 
   const myTargetGrade = user?.grade?.number
     ? quiz?.targetGrades.find(
@@ -316,18 +394,7 @@ export default function TakeQuizPage({ params }: PageProps) {
 
   function handleSubmit(autoSubmitReason?: 'violations' | 'time') {
     if (!effectiveAttempt) return;
-    const payload: AttemptAnswer[] = questions.map((q) => {
-      const value = answers[q._id];
-      if (q.type === 'true_false') {
-        // UI ichida variant indeksi (0="To'g'ri", 1="Noto'g'ri") sifatida saqlanadi,
-        // backend esa aynan boolean kutadi
-        return { questionId: q._id, givenAnswer: value === 0 };
-      }
-      return {
-        questionId: q._id,
-        givenAnswer: value ?? (q.type === 'open_ended' ? '' : -1),
-      };
-    });
+    const payload = toAnswerPayload(questions, answers);
     submitAttempt.mutate(
       { attemptId: effectiveAttempt._id, answers: payload, autoSubmitReason },
       {

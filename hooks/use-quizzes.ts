@@ -349,6 +349,18 @@ export function useSubmitAttempt() {
 
 // Test vaqtida o'quvchi test oynasidan chiqqanini (anti-cheat) backendga yozadi.
 // Xato bo'lsa jim o'tkaziladi — test baribir davom etadi, son frontendda ham sanaladi.
+// Test davomida belgilangan javoblarni serverga saqlaydi (baholanmaydi). O'quvchi
+// yubormay ketsa, vaqt tugagach backend shular bo'yicha baholaydi. Xato bo'lsa
+// false qaytadi — keyingi o'zgarishda qayta uriniladi
+export async function saveAttemptDraft(attemptId: string, answers: AttemptAnswer[]) {
+  try {
+    await api.put(`/quizzes/attempts/${attemptId}/answers`, { answers });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function logAttemptViolation(
   attemptId: string,
   violation: { kind: AttemptViolationKind; durationMs?: number | null }

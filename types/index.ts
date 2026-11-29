@@ -263,6 +263,9 @@ export interface Attempt {
   submittedAt?: string
   durationSeconds?: number | null
   violations?: AttemptViolation[]
+  // Test davomida serverga saqlangan, hali baholanmagan javoblar (faqat in_progress).
+  // true_false — boolean, multiple_choice — variant indeksi, open_ended — matn
+  draftAnswers?: { question: string; givenAnswer: number | string | boolean }[]
   autoSubmitReason?: "violations" | "time" | null
 }
 

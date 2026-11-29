@@ -64,7 +64,7 @@ export function StartQuizDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent size="lg">
         <AlertDialogHeader>
           <AlertDialogTitle>Testni boshlaysizmi?</AlertDialogTitle>
           <AlertDialogDescription className="font-semibold text-foreground">

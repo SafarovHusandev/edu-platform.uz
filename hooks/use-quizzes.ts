@@ -7,9 +7,11 @@ import { refreshCurrentUser } from '@/hooks/use-auth';
 import type {
   Attempt,
   AttemptAnswer,
+  AttemptViolationKind,
   Paginated,
   Question,
   Quiz,
+  QuizAntiCheat,
   QuizShare,
   QuizShareStatus,
 } from '@/types';
@@ -134,6 +136,7 @@ export interface QuizPayload {
   availableUntil?: string | null;
   targetGrades: TargetGradeInput[];
   isActive?: boolean;
+  antiCheat?: QuizAntiCheat;
 }
 
 export function useCreateQuiz() {
@@ -313,9 +316,19 @@ export function isAttemptExpiredError(error: unknown) {
 export function useSubmitAttempt() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ attemptId, answers }: { attemptId: string; answers: AttemptAnswer[] }) => {
+    mutationFn: async ({
+      attemptId,
+      answers,
+      autoSubmitReason,
+    }: {
+      attemptId: string;
+      answers: AttemptAnswer[];
+      // Test o'quvchi tugmasi bilan emas, avtomatik yakunlansa — o'qituvchiga ko'rsatiladi
+      autoSubmitReason?: 'violations' | 'time';
+    }) => {
       const res = await api.post<{ attempt: Attempt }>(`/quizzes/attempts/${attemptId}/submit`, {
         answers,
+        ...(autoSubmitReason ? { autoSubmitReason } : {}),
       });
       return res.attempt;
     },
@@ -332,6 +345,19 @@ export function useSubmitAttempt() {
       toast.error(errorMessage(error, 'Testni yuborishda xatolik'));
     },
   });
+}
+
+// Test vaqtida o'quvchi test oynasidan chiqqanini (anti-cheat) backendga yozadi.
+// Xato bo'lsa jim o'tkaziladi — test baribir davom etadi, son frontendda ham sanaladi.
+export async function logAttemptViolation(
+  attemptId: string,
+  violation: { kind: AttemptViolationKind; durationMs?: number | null }
+) {
+  try {
+    await api.post(`/quizzes/attempts/${attemptId}/violations`, violation);
+  } catch {
+    // tarmoq xatosi — e'tiborsiz
+  }
 }
 
 export interface MyAttemptsResult {

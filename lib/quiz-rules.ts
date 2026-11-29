@@ -20,3 +20,15 @@ export function getMinQuestionsForGrades(grades: { number: number }[]) {
   if (grades.length === 0) return MIN_QUESTIONS_ELEMENTARY;
   return Math.max(...grades.map((g) => getMinQuestions(g.number)));
 }
+
+// Backenddagi quiz.antiCheat standart qiymatlari bilan bir xil — maydon kelmagan
+// (eski) testlar uchun ham shu qo'llaniladi
+export const DEFAULT_ANTI_CHEAT = { enabled: true, maxViolations: 3 } as const;
+export const MAX_ANTI_CHEAT_VIOLATIONS = 20;
+
+export function getAntiCheat(quiz: { antiCheat?: { enabled?: boolean; maxViolations?: number } | null }) {
+  return {
+    enabled: quiz.antiCheat?.enabled ?? DEFAULT_ANTI_CHEAT.enabled,
+    maxViolations: quiz.antiCheat?.maxViolations ?? DEFAULT_ANTI_CHEAT.maxViolations,
+  };
+}

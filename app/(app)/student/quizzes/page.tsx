@@ -11,6 +11,8 @@ import { ErrorState } from '@/components/ui/error-state';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { StatusPill, type StatusPillTone } from '@/components/dashboard/dashboard-ui';
 import { StartQuizDialog } from '@/components/quizzes/start-quiz-dialog';
+import { requestQuizFullscreen } from '@/hooks/use-quiz-proctoring';
+import { getAntiCheat } from '@/lib/quiz-rules';
 import { FilterPills } from '@/components/ui/filter-pills';
 import {
   useMyAttemptsMany,
@@ -224,6 +226,8 @@ export default function StudentQuizzesPage() {
   function confirmStart() {
     if (!toStart) return;
     const quizId = toStart.quiz._id;
+    // To'liq ekranga faqat bosish paytida o'tish mumkin — test sahifasi ochilguncha shu yerda
+    if (getAntiCheat(toStart.quiz).enabled) requestQuizFullscreen();
     const open = () => {
       setToStart(null);
       router.push(`/student/quizzes/${quizId}`);
@@ -392,6 +396,7 @@ export default function StudentQuizzesPage() {
           maxAttempts={toStart.state.max}
           previousScore={toStart.state.best}
           pending={startAttempt.isPending}
+          antiCheat={getAntiCheat(toStart.quiz)}
           onConfirm={confirmStart}
         />
       )}

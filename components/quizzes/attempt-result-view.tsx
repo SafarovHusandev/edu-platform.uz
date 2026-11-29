@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, Hourglass, TimerOff, X } from 'lucide-react';
+import { Check, Hourglass, ShieldAlert, TimerOff, X } from 'lucide-react';
 import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { calculateQuizDiamonds } from '@/lib/gamification';
@@ -162,6 +162,31 @@ export function AttemptResultView({ quiz, attempt, isPremium, actions }: Attempt
           <div className="flex w-full flex-col gap-2.5 sm:w-auto [&>*]:w-full">{actions}</div>
         )}
       </section>
+
+      {attempt.autoSubmitReason === 'violations' ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-2xl bg-destructive-soft px-[18px] py-3.5 text-destructive"
+        >
+          <ShieldAlert className="mt-0.5 size-5 shrink-0" />
+          <p>
+            <strong>Test avtomatik yakunlandi:</strong> test oynasidan{' '}
+            {attempt.violations?.length ?? 0} marta chiqildi. Bu haqda o&apos;qituvchingizga
+            ma&apos;lum qilindi.
+          </p>
+        </div>
+      ) : (attempt.violations?.length ?? 0) > 0 ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-2xl bg-gold-soft px-[18px] py-3.5 text-gold-foreground"
+        >
+          <ShieldAlert className="mt-0.5 size-5 shrink-0" />
+          <p>
+            Test davomida oynadan <strong>{attempt.violations?.length} marta</strong> chiqildi — bu
+            o&apos;qituvchiga ko&apos;rsatiladi.
+          </p>
+        </div>
+      ) : null}
 
       {isPending && (
         <div

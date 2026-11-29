@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Hourglass,
   Loader2,
+  ShieldAlert,
   Sparkles,
   TimerOff,
   Trash2,
@@ -38,6 +39,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { EmptyState } from '@/components/ui/empty-state';
+import { VIOLATION_KIND_LABELS } from '@/hooks/use-quiz-proctoring';
 import { ErrorState } from '@/components/ui/error-state';
 import { useDeleteAttempt, useQuizWithAnswers, useQuizResults } from '@/hooks/use-quizzes';
 import { useAuthStore } from '@/store/auth-store';
@@ -320,6 +322,31 @@ export default function TeacherAttemptDetailPage({ params }: PageProps) {
               </span>
             )}
           </div>
+
+          {((attempt.violations?.length ?? 0) > 0 || attempt.autoSubmitReason === 'violations') && (
+            <div className="flex flex-col gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold text-destructive">
+                <ShieldAlert className="size-4 shrink-0" />
+                Test oynasidan {attempt.violations?.length ?? 0} marta chiqqan
+                {attempt.autoSubmitReason === 'violations' && ' — test avtomatik yakunlandi'}
+              </p>
+              {(attempt.violations?.length ?? 0) > 0 && (
+                <ul className="flex flex-col gap-1 text-muted-foreground">
+                  {attempt.violations!.map((v, idx) => (
+                    <li key={`${v.at}-${idx}`} className="flex flex-wrap gap-x-2">
+                      <span className="tabular-nums">{formatTashkentDateTime(v.at)}</span>
+                      <span className="text-foreground">{VIOLATION_KIND_LABELS[v.kind] ?? v.kind}</span>
+                      {v.durationMs != null && v.durationMs > 0 && (
+                        <span>
+                          · {formatDuration(Math.max(1, Math.round(v.durationMs / 1000)))}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           {studentAttempts.length > 1 && (
             <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-border/60 pt-4">

@@ -69,13 +69,14 @@ import {
   tashkentLocalToIso,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getMinQuestionsForGrades } from "@/lib/quiz-rules";
+import { getAntiCheat, getMinQuestionsForGrades } from "@/lib/quiz-rules";
+import { AntiCheatSettings } from "@/components/quizzes/anti-cheat-settings";
 import {
   ALL_LETTERS_VALUE,
   TargetGradesEditor,
   type TargetGradeEntry,
 } from "@/components/quizzes/target-grades-editor";
-import type { Question } from "@/types";
+import type { Question, QuizAntiCheat } from "@/types";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -150,6 +151,10 @@ export default function TeacherQuizDetailPage({
   const [targetGradesError, setTargetGradesError] = useState<string | null>(
     null,
   );
+  const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({
+    enabled: true,
+    maxViolations: 3,
+  });
 
   if (isLoading) {
     return <div className="h-96 animate-pulse rounded-md bg-muted" />;
@@ -223,6 +228,7 @@ export default function TeacherQuizDetailPage({
       })),
     );
     setTargetGradesError(null);
+    setAntiCheat(getAntiCheat(quiz!));
     setSettingsOpen(true);
   }
 
@@ -267,6 +273,7 @@ export default function TeacherQuizDetailPage({
         availableUntil: limitAvailability
           ? tashkentLocalToIso(settingsForm.availableUntil)
           : null,
+        antiCheat,
       },
       {
         onSuccess: () => {
@@ -330,6 +337,16 @@ export default function TeacherQuizDetailPage({
       value: quiz.availableUntil
         ? formatTashkentDateTime(quiz.availableUntil)
         : "—",
+    },
+    {
+      label: "Nazorat",
+      value: (() => {
+        const ac = getAntiCheat(quiz);
+        if (!ac.enabled) return "O'chirilgan";
+        return ac.maxViolations > 0
+          ? `${ac.maxViolations} chiqishda yakunlanadi`
+          : "Faqat qayd etiladi";
+      })(),
     },
   ];
 
@@ -781,6 +798,13 @@ export default function TeacherQuizDetailPage({
                   Belgilanmasa, test istalgan vaqtda boshlanishi mumkin
                 </p>
               )}
+            </div>
+            <div className="rounded-lg border border-input p-3">
+              <AntiCheatSettings
+                idPrefix="edit-anti-cheat"
+                value={antiCheat}
+                onChange={setAntiCheat}
+              />
             </div>
           </div>
           <DialogFooter>

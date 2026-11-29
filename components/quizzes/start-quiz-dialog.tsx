@@ -1,6 +1,15 @@
 'use client';
 
-import { AlertTriangle, Clock, ListChecks, Loader2, RotateCcw, Shuffle, Lock } from 'lucide-react';
+import {
+  AlertTriangle,
+  Clock,
+  ListChecks,
+  Loader2,
+  Lock,
+  RotateCcw,
+  ShieldAlert,
+  Shuffle,
+} from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,6 +20,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import type { QuizAntiCheat } from '@/types';
 
 interface StartQuizDialogProps {
   open: boolean;
@@ -24,6 +34,8 @@ interface StartQuizDialogProps {
   // Oldingi (tekshirilgan) urinish natijasi — bo'lsa, natija pasayishi haqida ogohlantiramiz
   previousScore?: number | null;
   pending?: boolean;
+  // Ko'chirishga qarshi nazorat yoqilgan bo'lsa — o'quvchi oldindan ogohlantiriladi
+  antiCheat?: QuizAntiCheat | null;
   onConfirm: () => void;
 }
 
@@ -38,6 +50,7 @@ export function StartQuizDialog({
   maxAttempts,
   previousScore,
   pending = false,
+  antiCheat,
   onConfirm,
 }: StartQuizDialogProps) {
   const attemptNumber = maxAttempts - attemptsLeft + 1;
@@ -87,6 +100,25 @@ export function StartQuizDialog({
               Savollar va javob variantlari aralashtirib beriladi.
             </li>
           </ul>
+
+          {antiCheat?.enabled && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary-soft px-3.5 py-3 text-foreground">
+              <ShieldAlert className="mt-0.5 size-4.5 shrink-0 text-primary" />
+              <p>
+                Test <strong>to&apos;liq ekranda</strong> ochiladi. Boshqa tab, oyna yoki ilovaga
+                o&apos;tish (Alt+Tab, Ctrl+T) <strong>qayd etiladi</strong> va o&apos;qituvchiga
+                ko&apos;rsatiladi.
+                {antiCheat.maxViolations > 0 && (
+                  <>
+                    {' '}
+                    <strong className="text-destructive">
+                      {antiCheat.maxViolations} marta chiqilsa, test avtomatik yakunlanadi.
+                    </strong>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
 
           {previousScore != null && (
             <div className="flex items-start gap-2.5 rounded-xl border border-gold/50 bg-gold-soft px-3.5 py-3 text-gold-foreground">

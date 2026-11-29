@@ -9,6 +9,8 @@ import {
   Clock,
   Crown,
   Loader2,
+  Maximize,
+  ShieldAlert,
   TimerOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,7 +38,13 @@ import {
   useSubmitAttempt,
   useMyAttempts,
 } from '@/hooks/use-quizzes';
+import {
+  requestQuizFullscreen,
+  useQuizProctoring,
+  VIOLATION_KIND_LABELS,
+} from '@/hooks/use-quiz-proctoring';
 import { useAuthStore } from '@/store/auth-store';
+import { getAntiCheat } from '@/lib/quiz-rules';
 import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { formatDuration, formatTashkentDateTime } from '@/lib/format';
@@ -137,7 +145,7 @@ export default function TakeQuizPage({ params }: PageProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const autoSubmittedRef = useRef(false);
-  const handleSubmitRef = useRef<() => void>(() => {});
+  const handleSubmitRef = useRef<(reason?: 'violations' | 'time') => void>(() => {});
 
   // Serverda tugallanmagan (in_progress) urinish bo'lsa — davom ettirish uchun
   // render vaqtida hisoblanadi (sahifa qayta yuklanganda ham to'g'ri ishlaydi)
@@ -200,7 +208,7 @@ export default function TakeQuizPage({ params }: PageProps) {
       setRemainingSec(secs);
       if (secs === 0 && !autoSubmittedRef.current) {
         autoSubmittedRef.current = true;
-        handleSubmitRef.current();
+        handleSubmitRef.current('time');
       }
     }, 1000);
 
@@ -216,6 +224,21 @@ export default function TakeQuizPage({ params }: PageProps) {
   // Testdan faqat uni yakunlab chiqiladi.
   const inTest = !!effectiveAttempt;
   const [exitOpen, setExitOpen] = useState(false);
+
+  // Ko'chirishga qarshi nazorat: boshqa tab/oyna/ilovaga o'tish va to'liq ekrandan
+  // chiqish qayd etiladi, limitga yetganda test avtomatik yakunlanadi
+  const antiCheat = quiz ? getAntiCheat(quiz) : null;
+  const proctoring = useQuizProctoring({
+    attemptId,
+    enabled: !!antiCheat?.enabled,
+    maxViolations: antiCheat?.maxViolations ?? 0,
+    initialCount: effectiveAttempt?.violations?.length ?? 0,
+    paused: submitAttempt.isPending,
+    onLimitReached: () => {
+      setExitOpen(false);
+      handleSubmitRef.current('violations');
+    },
+  });
   useEffect(() => {
     if (!inTest) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -274,6 +297,8 @@ export default function TakeQuizPage({ params }: PageProps) {
 
   function handleStart() {
     setStartError(null);
+    // Brauzer to'liq ekranga faqat bosish paytida o'tkazadi — so'rovdan oldin
+    if (antiCheat?.enabled) requestQuizFullscreen();
     startAttempt.mutate(id, {
       onSuccess: (attempt) => {
         setConfirmOpen(false);
@@ -289,7 +314,7 @@ export default function TakeQuizPage({ params }: PageProps) {
     });
   }
 
-  function handleSubmit() {
+  function handleSubmit(autoSubmitReason?: 'violations' | 'time') {
     if (!effectiveAttempt) return;
     const payload: AttemptAnswer[] = questions.map((q) => {
       const value = answers[q._id];
@@ -304,7 +329,7 @@ export default function TakeQuizPage({ params }: PageProps) {
       };
     });
     submitAttempt.mutate(
-      { attemptId: effectiveAttempt._id, answers: payload },
+      { attemptId: effectiveAttempt._id, answers: payload, autoSubmitReason },
       {
         onSuccess: (attempt) => {
           clearDraft(effectiveAttempt._id);
@@ -437,6 +462,32 @@ export default function TakeQuizPage({ params }: PageProps) {
 
     return (
       <div className="fixed inset-0 z-40 overflow-y-auto bg-background">
+        {proctoring.needsFullscreen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur-md">
+            <section className="flex w-full max-w-md flex-col items-center gap-3 rounded-[22px] border border-border bg-card p-7 text-center">
+              <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                <Maximize className="size-7" />
+              </span>
+              <h2 className="font-heading text-xl font-semibold">Test to&apos;liq ekranda ishlanadi</h2>
+              <p className="text-sm text-muted-foreground">
+                Savollarni ko&apos;rish uchun to&apos;liq ekranga qayting. Taymer to&apos;xtamaydi.
+                {proctoring.violationCount > 0 && (
+                  <>
+                    {' '}
+                    Test oynasidan chiqishlar:{' '}
+                    <strong className="text-destructive">
+                      {proctoring.violationCount}
+                      {antiCheat && antiCheat.maxViolations > 0 && ` / ${antiCheat.maxViolations}`}
+                    </strong>
+                  </>
+                )}
+              </p>
+              <Button size="lg" className="mt-2 w-full" onClick={proctoring.enterFullscreen}>
+                <Maximize className="size-4" /> To&apos;liq ekranda davom etish
+              </Button>
+            </section>
+          </div>
+        )}
         <header className="sticky top-0 z-10 border-b border-border bg-card">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
             <Button variant="outline" onClick={() => setExitOpen(true)}>
@@ -473,6 +524,33 @@ export default function TakeQuizPage({ params }: PageProps) {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+            <AlertDialog
+              open={!!proctoring.warning && !proctoring.needsFullscreen}
+              onOpenChange={(open) => !open && proctoring.dismissWarning()}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                    <ShieldAlert className="size-5" /> Test oynasidan chiqdingiz
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {proctoring.warning && VIOLATION_KIND_LABELS[proctoring.warning.kind]}
+                    {proctoring.warning?.durationMs != null &&
+                      ` (${Math.max(1, Math.round(proctoring.warning.durationMs / 1000))} soniya)`}
+                    . Bu holat qayd etildi va o&apos;qituvchingizga ko&apos;rsatiladi.{' '}
+                    {antiCheat && antiCheat.maxViolations > 0 && proctoring.warning && (
+                      <strong className="text-destructive">
+                        Yana {antiCheat.maxViolations - proctoring.warning.count} marta chiqsangiz,
+                        test avtomatik yakunlanadi.
+                      </strong>
+                    )}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Tushunarli, davom etish</AlertDialogCancel>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <div className="min-w-0 flex-[1_1_200px]">
               <p className="truncate text-[17px] font-bold">{quiz.title}</p>
               <p className="text-[13px] text-muted-foreground">
@@ -481,6 +559,16 @@ export default function TakeQuizPage({ params }: PageProps) {
                 o&apos;tish balli {quiz.passingScore}
               </p>
             </div>
+            {antiCheat?.enabled && proctoring.violationCount > 0 && (
+              <div
+                title="Test oynasidan chiqishlar soni"
+                className="flex items-center gap-1.5 rounded-[14px] bg-destructive-soft px-3 py-2.5 text-sm font-bold text-destructive tabular-nums"
+              >
+                <ShieldAlert className="size-4.5" />
+                {proctoring.violationCount}
+                {antiCheat.maxViolations > 0 && ` / ${antiCheat.maxViolations}`}
+              </div>
+            )}
             {mm !== null && (
               <div
                 role="timer"
@@ -500,7 +588,25 @@ export default function TakeQuizPage({ params }: PageProps) {
           </div>
         </header>
 
-        <div className="mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
+        {proctoring.isAway && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 top-1/3 z-30 flex justify-center px-4"
+          >
+            <p className="flex items-center gap-2 rounded-2xl bg-card px-5 py-3 font-semibold text-destructive shadow-lg ring-1 ring-destructive/30">
+              <ShieldAlert className="size-5 shrink-0" /> Test oynasiga qayting
+            </p>
+          </div>
+        )}
+        <div
+          aria-hidden={proctoring.isAway || undefined}
+          className={cn(
+            'mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6',
+            // Oyna fokusni yo'qotganda (Alt+Tab, skrinshot vositasi, yonma-yon oyna)
+            // savollar darhol, animatsiyasiz xiralashadi
+            proctoring.isAway && 'pointer-events-none select-none blur-2xl'
+          )}
+        >
           {currentQuestion && (
             <section className="flex min-w-0 flex-col gap-5 rounded-[22px] border border-border bg-card p-5 sm:p-8">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -529,6 +635,8 @@ export default function TakeQuizPage({ params }: PageProps) {
                   onChange={(e) =>
                     setAnswers((prev) => ({ ...prev, [currentQuestion._id]: e.target.value }))
                   }
+                  onPaste={(e) => antiCheat?.enabled && e.preventDefault()}
+                  onDrop={(e) => antiCheat?.enabled && e.preventDefault()}
                   placeholder="Javobingizni yozing..."
                   rows={6}
                   className="text-base"
@@ -586,7 +694,7 @@ export default function TakeQuizPage({ params }: PageProps) {
                   <ArrowLeft className="size-4" /> Oldingi
                 </Button>
                 {isLastQuestion ? (
-                  <Button size="lg" onClick={handleSubmit} disabled={submitAttempt.isPending}>
+                  <Button size="lg" onClick={() => handleSubmit()} disabled={submitAttempt.isPending}>
                     {submitAttempt.isPending && <Loader2 className="size-4 animate-spin" />}
                     Testni yakunlash
                   </Button>
@@ -643,7 +751,7 @@ export default function TakeQuizPage({ params }: PageProps) {
             </div>
             <button
               type="button"
-              onClick={handleSubmit}
+              onClick={() => handleSubmit()}
               disabled={submitAttempt.isPending}
               className="flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-success bg-success-soft p-3.5 font-bold text-success transition-colors hover:bg-success/15 disabled:opacity-60"
             >
@@ -804,6 +912,7 @@ export default function TakeQuizPage({ params }: PageProps) {
                 maxAttempts={displayedMaxAttempts}
                 previousScore={lastReviewed?.scorePercent ?? null}
                 pending={startAttempt.isPending}
+                antiCheat={antiCheat}
                 onConfirm={handleStart}
               />
               {timeLimit != null && (

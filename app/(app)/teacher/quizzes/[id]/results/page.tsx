@@ -17,6 +17,7 @@ import {
   FileText,
   Loader2,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
   TimerOff,
   Trash2,
@@ -92,6 +93,7 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'startedAt', label: 'Boshlagan vaqti' },
   { key: 'submittedAt', label: 'Yakunlangan vaqti' },
   { key: 'duration', label: 'Davomiyligi' },
+  { key: 'violations', label: 'Oynadan chiqishlar' },
 ];
 
 type SortKey = 'name' | 'grade' | 'score' | 'status' | 'startedAt' | 'submittedAt' | 'duration';
@@ -128,6 +130,16 @@ function statusLabel(attempt: Attempt) {
   if (attempt.status === 'expired') return 'Vaqt tugadi';
   if (attempt.status === 'submitted') return 'Tekshirilmoqda';
   return attempt.passed ? "O'tdi" : "O'tmadi";
+}
+
+// Test vaqtida test oynasidan chiqishlar (anti-cheat): "3 marta (1 daq 20 son)"
+function violationsLabel(attempt: Attempt) {
+  const list = attempt.violations ?? [];
+  if (list.length === 0) return attempt.autoSubmitReason === 'violations' ? 'Avto-yakunlandi' : '0';
+  const totalSec = Math.round(list.reduce((sum, v) => sum + (v.durationMs ?? 0), 0) / 1000);
+  const time = totalSec > 0 ? ` (${formatDuration(totalSec)})` : '';
+  const auto = attempt.autoSubmitReason === 'violations' ? ', avto-yakunlandi' : '';
+  return `${list.length} marta${time}${auto}`;
 }
 
 function toTime(value?: string | null) {
@@ -527,6 +539,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
     submittedAt: group.latest.submittedAt ? formatDateTime(group.latest.submittedAt) : '—',
     startedAt: group.latest.startedAt ? formatTashkentDateTime(group.latest.startedAt) : '—',
     duration: formatDuration(group.latest.durationSeconds) ?? '—',
+    violations: violationsLabel(group.latest),
   }));
 
   const activeExportColumns = EXPORT_COLUMNS.filter((column) => selectedColumns[column.key]);
@@ -864,6 +877,15 @@ function ResultsContent({ quizId }: { quizId: string }) {
                                 </>
                               )}
                             </Badge>
+                          )}
+                          {(latest.violations?.length ?? 0) > 0 && (
+                            <p
+                              className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive"
+                              title="Test vaqtida boshqa tab/oyna/ilovaga o'tgan"
+                            >
+                              <ShieldAlert className="size-3.5 shrink-0" />
+                              {violationsLabel(latest)}
+                            </p>
                           )}
                         </TableCell>
                         <TableCell className="py-3 text-muted-foreground">

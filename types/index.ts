@@ -188,6 +188,8 @@ export interface Quiz {
   availableUntil?: string | null
   targetGrades: TargetGrade[]
   isActive?: boolean
+  // Ko'chirishga qarshi nazorat — eski testlarda bo'lmasligi mumkin (standart: yoqilgan, 3)
+  antiCheat?: QuizAntiCheat
   questions?: Question[]
   questionsCount?: number
   // GET /quizzes — faqat login qilgan student uchun
@@ -196,6 +198,23 @@ export interface Quiz {
   stats?: QuizItemStats
   createdAt?: string
   updatedAt?: string
+}
+
+// maxViolations — shuncha marta test oynasidan chiqilsa test avtomatik yakunlanadi
+// (0 — yakunlanmaydi, faqat ogohlantiriladi va o'qituvchiga ko'rsatiladi)
+export interface QuizAntiCheat {
+  enabled: boolean
+  maxViolations: number
+}
+
+// tab_hidden — boshqa tab/ilovaga o'tdi (Ctrl+T, telefonda ilovadan chiqdi),
+// window_blur — boshqa oynaga o'tdi (Alt+Tab), fullscreen_exit — to'liq ekrandan chiqdi
+export type AttemptViolationKind = "tab_hidden" | "window_blur" | "fullscreen_exit"
+
+export interface AttemptViolation {
+  kind: AttemptViolationKind
+  at: string
+  durationMs?: number | null
 }
 
 export interface QuizMyAttempts {
@@ -243,6 +262,8 @@ export interface Attempt {
   startedAt?: string
   submittedAt?: string
   durationSeconds?: number | null
+  violations?: AttemptViolation[]
+  autoSubmitReason?: "violations" | "time" | null
 }
 
 export type QuizShareStatus = "pending" | "accepted" | "rejected"

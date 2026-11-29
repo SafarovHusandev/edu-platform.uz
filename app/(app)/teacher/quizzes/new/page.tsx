@@ -37,6 +37,9 @@ import {
   TargetGradesEditor,
   type TargetGradeEntry,
 } from '@/components/quizzes/target-grades-editor';
+import { AntiCheatSettings } from '@/components/quizzes/anti-cheat-settings';
+import { DEFAULT_ANTI_CHEAT } from '@/lib/quiz-rules';
+import type { QuizAntiCheat } from '@/types';
 
 const schema = z
   .object({
@@ -97,6 +100,7 @@ export default function NewQuizPage() {
   const [limitAvailability, setLimitAvailability] = useState(false);
   const [targetGrades, setTargetGrades] = useState<TargetGradeEntry[]>([]);
   const [targetGradesError, setTargetGradesError] = useState<string | null>(null);
+  const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({ ...DEFAULT_ANTI_CHEAT });
 
   function onSubmit(values: FormValues) {
     if (targetGrades.length === 0) {
@@ -149,6 +153,7 @@ export default function NewQuizPage() {
         })),
         availableFrom: limitAvailability ? tashkentLocalToIso(values.availableFrom!) : undefined,
         availableUntil: limitAvailability ? tashkentLocalToIso(values.availableUntil!) : undefined,
+        antiCheat,
       },
       { onSuccess: (quiz) => router.push(`/teacher/quizzes/${quiz._id}`) }
     );
@@ -483,6 +488,11 @@ export default function NewQuizPage() {
                     Belgilanmasa, test istalgan vaqtda boshlanishi mumkin
                   </p>
                 )}
+              </section>
+
+              <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-5 sm:p-6">
+                <h2 className="text-lg font-bold">4. Nazorat</h2>
+                <AntiCheatSettings value={antiCheat} onChange={setAntiCheat} />
               </section>
             </div>
           </div>

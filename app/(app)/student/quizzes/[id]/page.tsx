@@ -599,12 +599,12 @@ export default function TakeQuizPage({ params }: PageProps) {
           </div>
         )}
         <div
-          aria-hidden={proctoring.isAway || undefined}
+          aria-hidden={proctoring.isHidden || undefined}
           className={cn(
             'mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6',
             // Oyna fokusni yo'qotganda (Alt+Tab, skrinshot vositasi, yonma-yon oyna)
             // savollar darhol, animatsiyasiz xiralashadi
-            proctoring.isAway && 'pointer-events-none select-none blur-2xl'
+            proctoring.isHidden && 'pointer-events-none select-none blur-2xl'
           )}
         >
           {currentQuestion && (

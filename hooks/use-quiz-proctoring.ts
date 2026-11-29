@@ -16,6 +16,8 @@ const MIN_LEAVE_MS = 500;
 // To'liq ekrandan chiqish shu vaqt ichida tab/oyna almashishi bilan birga kelsa
 // (masalan to'liq ekranda Ctrl+T) — ikki marta emas, bitta qoidabuzarlik sanaladi
 const FULLSCREEN_MERGE_MS = 1500;
+// Skrinshot tugmasidan keyin savollar shuncha vaqt xira turadi
+const SCREENSHOT_GUARD_MS = 1500;
 
 export interface ProctoringWarning {
   kind: AttemptViolationKind;
@@ -33,6 +35,13 @@ interface Options {
   // Test yuborilayotgan paytda yangi qoidabuzarlik sanalmaydi
   paused?: boolean;
   onLimitReached: () => void;
+}
+
+function isEditable(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  );
 }
 
 export function isFullscreenSupported() {
@@ -79,6 +88,8 @@ export function useQuizProctoring({
   // Oyna hozir fokusda emas (boshqa oyna, skrinshot vositasi, yonma-yon ochilgan
   // ChatGPT) — savollar darhol xiralashtiriladi, qisqa chiqishlar ham
   const [isAway, setIsAway] = useState(false);
+  // PrintScreen / Win+Shift+S / Cmd+Shift+3-5 bosilganda savollar vaqtincha yashiriladi
+  const [screenshotGuard, setScreenshotGuard] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(
     () => typeof document !== 'undefined' && !!document.fullscreenElement
   );
@@ -125,6 +136,28 @@ export function useQuizProctoring({
     let leftKind: AttemptViolationKind = 'window_blur';
     let lastLeaveEndedAt = 0;
     let fullscreenTimer: ReturnType<typeof setTimeout> | null = null;
+    let guardTimer: ReturnType<typeof setTimeout> | null = null;
+    // Win / Cmd yoki Shift bosib turilibdi — Win+Shift+S (yoki Cmd+Shift+3/4/5)
+    // kombinatsiyasi boshlanishi mumkin. Tugmalar qaysi tartibda bosilsa ham
+    // birinchisidayoq yashiramiz: S bosilgan zahoti Windows ekranni "muzlatib" oladi
+    const heldKeys = new Set<'meta' | 'shift'>();
+
+    const showGuard = () => {
+      if (guardTimer) clearTimeout(guardTimer);
+      guardTimer = null;
+      setScreenshotGuard(true);
+    };
+    const hideGuardLater = () => {
+      if (guardTimer) clearTimeout(guardTimer);
+      guardTimer = setTimeout(() => {
+        guardTimer = null;
+        if (heldKeys.size === 0) setScreenshotGuard(false);
+      }, SCREENSHOT_GUARD_MS);
+    };
+    // Windows'da PrintScreen tasvirni buferga yozadi — uni bo'sh matn bilan almashtiramiz
+    const wipeClipboard = () => {
+      navigator.clipboard?.writeText('').catch(() => {});
+    };
 
     const cancelFullscreenTimer = () => {
       if (fullscreenTimer) clearTimeout(fullscreenTimer);
@@ -160,7 +193,14 @@ export function useQuizProctoring({
       else endLeave();
     };
     const onBlur = () => startLeave('window_blur');
-    const onFocus = () => endLeave();
+    const onFocus = () => {
+      // Skrinshot vositasi fokusni olib qo'yganda keyup kelmay qoladi — tozalaymiz
+      if (heldKeys.size > 0) {
+        heldKeys.clear();
+        hideGuardLater();
+      }
+      endLeave();
+    };
 
     const onFullscreenChange = () => {
       const inFullscreen = !!document.fullscreenElement;
@@ -183,11 +223,40 @@ export function useQuizProctoring({
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       const mod = event.ctrlKey || event.metaKey;
+      if (key === 'printscreen') {
+        event.preventDefault();
+        showGuard();
+        wipeClipboard();
+        hideGuardLater();
+        return;
+      }
+      // Win+Shift+S, Win+PrtSc (Windows) va Cmd+Shift+3/4/5 (macOS)
+      if (key === 'meta' || key === 'os' || event.metaKey) {
+        heldKeys.add('meta');
+        showGuard();
+      }
+      // Javob yozish maydonida Shift katta harf uchun kerak — u yerda hisobga olmaymiz
+      if (key === 'shift' && !isEditable(event.target)) {
+        heldKeys.add('shift');
+        showGuard();
+      }
       const blocked =
         key === 'f12' ||
         (mod && ['c', 'x', 'p', 's', 'u'].includes(key)) ||
         (mod && event.shiftKey && ['i', 'j', 'c'].includes(key));
       if (blocked) event.preventDefault();
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      // Windows'da PrintScreen uchun ko'pincha faqat keyup keladi
+      if (key === 'printscreen') {
+        showGuard();
+        wipeClipboard();
+        hideGuardLater();
+      } else if (key === 'meta' || key === 'os' || key === 'shift') {
+        heldKeys.delete(key === 'shift' ? 'shift' : 'meta');
+        if (heldKeys.size === 0) hideGuardLater();
+      }
     };
     const preventDefault = (event: Event) => event.preventDefault();
 
@@ -200,18 +269,22 @@ export function useQuizProctoring({
     window.addEventListener('focus', onFocus);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
     document.addEventListener('copy', preventDefault);
     document.addEventListener('cut', preventDefault);
     document.addEventListener('contextmenu', preventDefault);
 
     return () => {
       cancelFullscreenTimer();
+      if (guardTimer) clearTimeout(guardTimer);
       setIsAway(false);
+      setScreenshotGuard(false);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       document.removeEventListener('copy', preventDefault);
       document.removeEventListener('cut', preventDefault);
       document.removeEventListener('contextmenu', preventDefault);
@@ -237,6 +310,8 @@ export function useQuizProctoring({
     warning: active ? warning : null,
     dismissWarning: () => setWarning(null),
     isAway: active && isAway,
+    // Savollarni xiralashtirish kerak: oyna fokusda emas yoki skrinshot tugmasi bosildi
+    isHidden: active && (isAway || screenshotGuard),
     // To'liq ekran talab qilinadi, lekin hozir unda emas — savollar yopiladi
     needsFullscreen: active && fullscreenSupported && !isFullscreen,
     enterFullscreen,

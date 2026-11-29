@@ -133,6 +133,12 @@ function statusLabel(attempt: Attempt) {
 }
 
 // Test vaqtida test oynasidan chiqishlar (anti-cheat): "3 marta (1 daq 20 son)"
+// 'Vaqt tugadi' urinishlarida davomiylik ma'nosiz: eski yozuvlarda submittedAt o'quvchi
+// kunlar o'tib qaytgan payt bo'lib qolgan (2871 daqiqa kabi) — ko'rsatmaymiz
+function attemptDuration(attempt: Attempt) {
+  return attempt.status === 'expired' ? null : (attempt.durationSeconds ?? null);
+}
+
 function violationsLabel(attempt: Attempt) {
   const list = attempt.violations ?? [];
   if (list.length === 0) return attempt.autoSubmitReason === 'violations' ? 'Avto-yakunlandi' : '0';
@@ -510,7 +516,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
           cmp = toTime(a.latest.submittedAt) - toTime(b.latest.submittedAt);
           break;
         case 'duration':
-          cmp = (a.latest.durationSeconds ?? -1) - (b.latest.durationSeconds ?? -1);
+          cmp = (attemptDuration(a.latest) ?? -1) - (attemptDuration(b.latest) ?? -1);
           break;
       }
       return sortDir === 'asc' ? cmp : -cmp;
@@ -538,7 +544,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
     status: statusLabel(group.latest),
     submittedAt: group.latest.submittedAt ? formatDateTime(group.latest.submittedAt) : '—',
     startedAt: group.latest.startedAt ? formatTashkentDateTime(group.latest.startedAt) : '—',
-    duration: formatDuration(group.latest.durationSeconds) ?? '—',
+    duration: formatDuration(attemptDuration(group.latest)) ?? '—',
     violations: violationsLabel(group.latest),
   }));
 
@@ -814,9 +820,9 @@ function ResultsContent({ quizId }: { quizId: string }) {
                   {sortedGroups.map((group) => {
                     const { latest } = group;
                     const isOverTime =
-                      latest.durationSeconds != null &&
+                      attemptDuration(latest) != null &&
                       quiz?.timeLimit != null &&
-                      latest.durationSeconds > quiz.timeLimit * 60;
+                      attemptDuration(latest)! > quiz.timeLimit * 60;
                     const isDeepLinked = group.attempts.some((a) => a._id === deepLinkAttemptId);
                     return (
                       <TableRow
@@ -907,7 +913,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
                             }
                           >
                             {isOverTime && <AlertTriangle className="size-3.5 shrink-0" />}
-                            {formatDuration(latest.durationSeconds) ?? '—'}
+                            {formatDuration(attemptDuration(latest)) ?? '—'}
                           </span>
                         </TableCell>
                         <TableCell className="py-3 pr-4 text-center">

@@ -12,7 +12,7 @@ import type { Attempt, EvaluatedAnswer, Question, Quiz } from '@/types';
 // Test natijasi (edu-platform-dizayn: SdQuizResult). Test topshirilgandan keyin
 // ham, "Urinishlarim" sahifasida ham shu ko'rinish ishlatiladi.
 
-function ScoreRing({ percent, tone }: { percent: number; tone: 'success' | 'danger' | 'muted' }) {
+export function ScoreRing({ percent, tone }: { percent: number; tone: 'success' | 'danger' | 'muted' }) {
   const radius = 76;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - Math.min(100, Math.max(0, percent)) / 100);

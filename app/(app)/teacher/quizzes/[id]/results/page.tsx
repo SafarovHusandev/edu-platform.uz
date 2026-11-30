@@ -108,11 +108,15 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
 };
 
 function attemptStudent(attempt: Attempt): User | null {
-  return typeof attempt.student === 'object' ? attempt.student : null;
+  return attempt.student && typeof attempt.student === 'object' ? attempt.student : null;
 }
 
+// O'chirilgan o'quvchining urinishida student null keladi — har bir bunday
+// urinish alohida qator bo'ladi (aks holda key yo'qoladi va turli o'quvchilar
+// bitta qatorga qo'shilib ketadi).
 function attemptStudentId(attempt: Attempt): string {
-  return typeof attempt.student === 'object' ? attempt.student?._id : attempt.student;
+  if (typeof attempt.student === 'string' && attempt.student) return attempt.student;
+  return attemptStudent(attempt)?._id ?? `deleted:${attempt._id}`;
 }
 
 function statusRank(attempt: Attempt) {

@@ -12,7 +12,7 @@ import { useCreatePayment } from '@/hooks/use-payment';
 import { formatNumber, toTiyin } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const QUICK_AMOUNTS = [10000, 25000, 50000, 100000];
+const QUICK_AMOUNTS = [10000, 25000, 50000, 100000, 200000];
 
 const REASONS = [
   {

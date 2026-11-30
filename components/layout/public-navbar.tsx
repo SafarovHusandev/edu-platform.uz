@@ -43,7 +43,16 @@ function LiveGameLink({
         className
       )}
     >
-      <span className="relative"></span>
+      {compact && (
+        <span className="relative">
+          <Gamepad2 className="size-5" />
+          <span className="absolute -top-0.5 -right-0.5 flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-75" />
+            <span className="relative inline-flex size-2 rounded-full bg-destructive" />
+          </span>
+        </span>
+      )}
+
       {!compact && "Jonli o'yin"}
     </Link>
   );

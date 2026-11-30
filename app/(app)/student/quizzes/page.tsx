@@ -25,23 +25,41 @@ import { formatTashkentDateTime, formatTimeLeft } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Grade, Quiz, QuizMyAttempts, QuizTargetType } from '@/types';
 
-type TypeFilter = 'all' | QuizTargetType;
-
 const TYPE_LABELS: Record<QuizTargetType, string> = {
   course: 'Kurs',
   lesson: 'Dars',
   standalone: 'Mustaqil',
 };
 
-const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
-  { value: 'all', label: 'Barchasi' },
-  { value: 'course', label: 'Kurs' },
-  { value: 'lesson', label: 'Dars' },
-  { value: 'standalone', label: 'Mustaqil' },
-];
+// Test qatorining holati (getRowState bilan bir xil tartibda)
+type RowStatusKey = 'upcoming' | 'in_progress' | 'exhausted' | 'closed' | 'solved' | 'new';
+
+// O'quvchi uchun filtr. Faol emas — muddati o'tgan yoki shu o'quvchining
+// urinishlari tugagan testlar; qolgani (hali ochilmaganlari ham) faol.
+type StatusFilter = 'all' | 'active' | 'inactive';
+
+const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
+  all: 'Barchasi',
+  active: 'Faol',
+  inactive: 'Faol emas',
+};
+
+const STATUS_FILTER_GROUPS: Record<Exclude<StatusFilter, 'all'>, RowStatusKey[]> = {
+  active: ['new', 'upcoming', 'in_progress', 'solved'],
+  inactive: ['closed', 'exhausted'],
+};
+
+const EMPTY_FILTER_TITLES: Record<Exclude<StatusFilter, 'all'>, string> = {
+  active: "Faol testlar yo'q",
+  inactive: "Faol bo'lmagan testlar yo'q",
+};
+
+function matchesFilter(key: RowStatusKey, filter: StatusFilter) {
+  return filter === 'all' || STATUS_FILTER_GROUPS[filter].includes(key);
+}
 
 interface QuizRowState {
-  status: { label: string; tone: StatusPillTone };
+  status: { key: RowStatusKey; label: string; tone: StatusPillTone };
   note: { text: string; className: string } | null;
   attemptsLabel: string;
   remainingLabel: string | null;
@@ -110,7 +128,7 @@ function getRowState(
   if (from && new Date(from).getTime() > now) {
     return {
       ...base,
-      status: { label: 'Kutilmoqda', tone: 'warning' },
+      status: { key: 'upcoming', label: 'Kutilmoqda', tone: 'warning' },
       note: {
         text: `Boshlanish: ${formatTashkentDateTime(from)} (Toshkent)`,
         className: 'text-gold-foreground',
@@ -126,7 +144,7 @@ function getRowState(
   if (inProgress && !closed) {
     return {
       ...base,
-      status: { label: 'Davom etmoqda', tone: 'primary' },
+      status: { key: 'in_progress', label: 'Davom etmoqda', tone: 'primary' },
       note: deadlineNote
         ? { text: `Tugashiga ${deadlineNote}`, className: 'text-destructive' }
         : null,
@@ -137,7 +155,7 @@ function getRowState(
   if (used > 0 && (remaining === 0 || closed)) {
     return {
       ...base,
-      status: { label: 'Tugagan', tone: 'success' },
+      status: { key: 'exhausted', label: 'Tugagan', tone: 'success' },
       note: {
         text: `Urinishlar tugadi${best != null ? ` · ${best} ball` : ''}`,
         className: 'text-muted-foreground',
@@ -149,7 +167,7 @@ function getRowState(
   if (closed) {
     return {
       ...base,
-      status: { label: 'Yopilgan', tone: 'neutral' },
+      status: { key: 'closed', label: 'Yopilgan', tone: 'neutral' },
       note: { text: 'Test muddati tugagan', className: 'text-muted-foreground' },
       action: { label: "Ko'rish", variant: 'outline' },
     };
@@ -158,7 +176,7 @@ function getRowState(
   if (used > 0) {
     return {
       ...base,
-      status: { label: 'Yechilgan', tone: 'success' },
+      status: { key: 'solved', label: 'Yechilgan', tone: 'success' },
       note:
         best != null
           ? { text: `Eng yaxshi: ${best} ball`, className: 'text-success' }
@@ -169,7 +187,7 @@ function getRowState(
 
   return {
     ...base,
-    status: { label: 'Urinilmagan', tone: 'neutral' },
+    status: { key: 'new', label: 'Urinilmagan', tone: 'neutral' },
     note: deadlineNote
       ? {
           text: urgent ? `Tugashiga ${deadlineNote}` : `${formatTashkentDateTime(until!)} gacha`,
@@ -216,7 +234,7 @@ function questionsAndTime(quiz: Quiz, timeLimit: number | null | undefined) {
 export default function StudentQuizzesPage() {
   const { data, isLoading, isError, refetch } = useQuizzes({ page: 1, limit: 50 });
   const grade = useAuthStore((s) => s.user?.grade);
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const router = useRouter();
   const startAttempt = useStartAttempt();
   const [toStart, setToStart] = useState<{ quiz: Quiz; state: QuizRowState } | null>(null);
@@ -246,7 +264,18 @@ export default function StudentQuizzesPage() {
   const attemptsById = new Map(
     myQuizzes.map((q) => [q._id, attemptsSummary(q, fallbackById.get(q._id))])
   );
-  const items = myQuizzes.filter((q) => typeFilter === 'all' || q.targetType === typeFilter);
+  const statusById = new Map(
+    myQuizzes.map((q) => [q._id, getRowState(q, grade, attemptsById.get(q._id)).status.key])
+  );
+  const items = myQuizzes.filter((q) => matchesFilter(statusById.get(q._id)!, statusFilter));
+  const filterOptions = (Object.keys(STATUS_FILTER_LABELS) as StatusFilter[]).map((value) => ({
+    value,
+    label: STATUS_FILTER_LABELS[value],
+    count:
+      value === 'all'
+        ? undefined
+        : myQuizzes.filter((q) => matchesFilter(statusById.get(q._id)!, value)).length,
+  }));
 
   const gradeLabel = grade?.number ? `${grade.number}-"${grade.letter ?? ''}"` : null;
 
@@ -259,7 +288,11 @@ export default function StudentQuizzesPage() {
             ? `Faqat ${gradeLabel} sinfiga mo'ljallangan testlar ko'rsatiladi`
             : "Bilimingizni sinab ko'ring"
         }
-        actions={<FilterPills value={typeFilter} onChange={setTypeFilter} options={TYPE_FILTERS} />}
+        actions={
+          myQuizzes.length > 0 ? (
+            <FilterPills value={statusFilter} onChange={setStatusFilter} options={filterOptions} />
+          ) : undefined
+        }
       />
 
       {isLoading ? (
@@ -276,9 +309,9 @@ export default function StudentQuizzesPage() {
         <EmptyState
           icon={ClipboardList}
           title={
-            myQuizzes.length === 0
+            myQuizzes.length === 0 || statusFilter === 'all'
               ? 'Hozircha testlar mavjud emas'
-              : `${TYPE_LABELS[typeFilter as QuizTargetType]} testlari yo'q`
+              : EMPTY_FILTER_TITLES[statusFilter]
           }
         />
       ) : (

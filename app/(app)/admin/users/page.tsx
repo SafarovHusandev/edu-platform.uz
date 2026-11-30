@@ -16,6 +16,7 @@ import {
   Loader2,
   Search,
   ShieldBan,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -69,6 +70,7 @@ import {
   useToggleUserBlock,
   useVerifyUser,
   useCreateUser,
+  useDeleteUser,
 } from '@/hooks/use-users';
 import { useAuthStore } from '@/store/auth-store';
 import { api, ApiError, validationMessages } from '@/lib/api-client';
@@ -181,7 +183,18 @@ function AdminUsersPageContent() {
     return () => clearTimeout(timer);
   }, [searchInput, search, updateParams]);
 
-  const [nameSort, setNameSort] = useState<'asc' | 'desc'>('asc');
+  // Standart: eng oxirgi ro'yxatdan o'tganlar birinchi (backend ham createdAt -1 qaytaradi)
+  const [sort, setSort] = useState<{ key: 'createdAt' | 'name'; dir: 'asc' | 'desc' }>({
+    key: 'createdAt',
+    dir: 'desc',
+  });
+  function toggleSort(key: 'createdAt' | 'name') {
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: key === 'createdAt' ? 'desc' : 'asc' }
+    );
+  }
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const {
@@ -248,6 +261,8 @@ function AdminUsersPageContent() {
   const toggleBlock = useToggleUserBlock();
   const verifyUser = useVerifyUser();
   const createUser = useCreateUser();
+  const deleteUser = useDeleteUser();
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const currentUser = useAuthStore((s) => s.user);
   const isSuperadmin = currentUser?.role === 'superadmin';
 
@@ -260,9 +275,13 @@ function AdminUsersPageContent() {
 
   const sortedItems = useMemo(() => {
     const items = data?.items ?? [];
-    const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, 'uz'));
-    return nameSort === 'asc' ? sorted : sorted.reverse();
-  }, [data?.items, nameSort]);
+    const sorted = [...items].sort((a, b) =>
+      sort.key === 'name'
+        ? a.name.localeCompare(b.name, 'uz')
+        : new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime()
+    );
+    return sort.dir === 'asc' ? sorted : sorted.reverse();
+  }, [data?.items, sort]);
 
   const pageIds = useMemo(() => sortedItems.map((u) => u._id), [sortedItems]);
   const allSelectedOnPage = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
@@ -614,14 +633,15 @@ function AdminUsersPageContent() {
                     <button
                       type="button"
                       className="inline-flex items-center gap-1"
-                      onClick={() => setNameSort((s) => (s === 'asc' ? 'desc' : 'asc'))}
+                      onClick={() => toggleSort('name')}
                     >
                       Foydalanuvchi
-                      {nameSort === 'asc' ? (
-                        <ArrowUp className="size-3.5" />
-                      ) : (
-                        <ArrowDown className="size-3.5" />
-                      )}
+                      {sort.key === 'name' &&
+                        (sort.dir === 'asc' ? (
+                          <ArrowUp className="size-3.5" />
+                        ) : (
+                          <ArrowDown className="size-3.5" />
+                        ))}
                     </button>
                   </th>
                   <th className="px-3 py-3.5 font-semibold">Telefon</th>
@@ -629,7 +649,21 @@ function AdminUsersPageContent() {
                   <th className="px-3 py-3.5 font-semibold">Sinf</th>
                   <th className="px-3 py-3.5 font-semibold">Olmos</th>
                   <th className="px-3 py-3.5 font-semibold">Telegram</th>
-                  <th className="px-3 py-3.5 font-semibold">Ro&apos;yxatdan</th>
+                  <th className="px-3 py-3.5 font-semibold">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1"
+                      onClick={() => toggleSort('createdAt')}
+                    >
+                      Ro&apos;yxatdan
+                      {sort.key === 'createdAt' &&
+                        (sort.dir === 'asc' ? (
+                          <ArrowUp className="size-3.5" />
+                        ) : (
+                          <ArrowDown className="size-3.5" />
+                        ))}
+                    </button>
+                  </th>
                   <th className="px-5 py-3.5 text-right font-semibold">Amallar</th>
                 </tr>
               </thead>
@@ -762,6 +796,19 @@ function AdminUsersPageContent() {
                               {item.isBlocked ? 'Blokdan chiqarish' : 'Bloklash'}
                             </Button>
                           )}
+                          {isSuperadmin && !isSelf && (
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              aria-label="O'chirish"
+                              title="O'chirish"
+                              className="border-destructive/35 text-destructive hover:bg-destructive-soft hover:text-destructive"
+                              disabled={deleteUser.isPending && deleteUser.variables === item._id}
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          )}
                           <Button
                             size="icon-sm"
                             variant="outline"
@@ -815,6 +862,39 @@ function AdminUsersPageContent() {
               }}
             >
               Tasdiqlash
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{deleteTarget?.name}ni o&apos;chirasizmi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Foydalanuvchi butunlay o&apos;chiriladi. Bu amalni qaytarib bo&apos;lmaydi.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (deleteTarget) {
+                  const id = deleteTarget._id;
+                  deleteUser.mutate(id, {
+                    onSuccess: () =>
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        next.delete(id);
+                        return next;
+                      }),
+                  });
+                }
+                setDeleteTarget(null);
+              }}
+            >
+              O&apos;chirish
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

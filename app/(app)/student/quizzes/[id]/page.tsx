@@ -302,6 +302,8 @@ export default function TakeQuizPage({ params }: PageProps) {
   // Testdan faqat uni yakunlab chiqiladi.
   const inTest = !!effectiveAttempt;
   const [exitOpen, setExitOpen] = useState(false);
+  // "Testni yakunlash" bosilganda javobsiz savollar bo'lsa — ogohlantirish oynasi
+  const [unansweredOpen, setUnansweredOpen] = useState(false);
 
   // Ko'chirishga qarshi nazorat: boshqa tab/oyna/ilovaga o'tish va to'liq ekrandan
   // chiqish qayd etiladi, limitga yetganda test avtomatik yakunlanadi
@@ -394,7 +396,10 @@ export default function TakeQuizPage({ params }: PageProps) {
 
   function handleSubmit(autoSubmitReason?: 'violations' | 'time') {
     if (!effectiveAttempt) return;
-    const payload = toAnswerPayload(questions, answers);
+    // Faqat belgilangan javoblar yuboriladi — javobsiz savollarni backend o'zi 0 ball
+    // bilan baholaydi. (Bo'sh '' / -1 yuborilsa validatsiya xatosi qaytardi, belgilanmagan
+    // true_false esa "Noto'g'ri" deb ketib, ba'zan noto'g'ri ball berardi.)
+    const payload = toAnswerPayload(questions, answers, true);
     submitAttempt.mutate(
       { attemptId: effectiveAttempt._id, answers: payload, autoSubmitReason },
       {
@@ -510,6 +515,19 @@ export default function TakeQuizPage({ params }: PageProps) {
     const safeIndex = Math.min(currentIndex, ordered.length - 1);
     const currentQuestion = ordered[safeIndex];
     const isLastQuestion = safeIndex >= ordered.length - 1;
+
+    // Qo'lda yakunlash: hammasi belgilanmagan bo'lsa avval ogohlantiramiz
+    function requestSubmit() {
+      if (unansweredCount > 0) setUnansweredOpen(true);
+      else handleSubmit();
+    }
+
+    // "Testni davom ettirish" — birinchi javobsiz savolga o'tkazadi
+    function continueTest() {
+      setUnansweredOpen(false);
+      const firstUnanswered = ordered.findIndex((q) => !isAnswered(q._id));
+      if (firstUnanswered >= 0) setCurrentIndex(firstUnanswered);
+    }
     const progress = ordered.length > 0 ? ((safeIndex + 1) / ordered.length) * 100 : 0;
     const lowTime = remainingSec !== null && remainingSec <= 60;
 
@@ -587,6 +605,35 @@ export default function TakeQuizPage({ params }: PageProps) {
                     }}
                   >
                     Yakunlash va chiqish
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog
+              open={unansweredOpen}
+              onOpenChange={(open) => (open ? setUnansweredOpen(true) : continueTest())}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Siz hamma savolga javob bermadingiz</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    <strong className="text-destructive">
+                      {unansweredCount} ta savolga javob berilmagan.
+                    </strong>{' '}
+                    Javobsiz savollar uchun ball berilmaydi. Testni yakunlaysizmi?
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Testni davom ettirish</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    disabled={submitAttempt.isPending}
+                    onClick={() => {
+                      setUnansweredOpen(false);
+                      handleSubmit();
+                    }}
+                  >
+                    Testni yakunlash
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -761,7 +808,7 @@ export default function TakeQuizPage({ params }: PageProps) {
                   <ArrowLeft className="size-4" /> Oldingi
                 </Button>
                 {isLastQuestion ? (
-                  <Button size="lg" onClick={() => handleSubmit()} disabled={submitAttempt.isPending}>
+                  <Button size="lg" onClick={requestSubmit} disabled={submitAttempt.isPending}>
                     {submitAttempt.isPending && <Loader2 className="size-4 animate-spin" />}
                     Testni yakunlash
                   </Button>
@@ -818,7 +865,7 @@ export default function TakeQuizPage({ params }: PageProps) {
             </div>
             <button
               type="button"
-              onClick={() => handleSubmit()}
+              onClick={requestSubmit}
               disabled={submitAttempt.isPending}
               className="flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-success bg-success-soft p-3.5 font-bold text-success transition-colors hover:bg-success/15 disabled:opacity-60"
             >

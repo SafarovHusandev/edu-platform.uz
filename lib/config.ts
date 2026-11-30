@@ -1,6 +1,6 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'https://server.maktab16.uz/api/v1';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'https://edu-server.husandev.uz/api/v1';
 
-export const ASSET_URL = process.env.NEXT_PUBLIC_ASSET_URL ?? 'https://server.maktab16.uz';
+export const ASSET_URL = process.env.NEXT_PUBLIC_ASSET_URL ?? 'https://edu-server.husandev.uz';
 
 // Backend deepLink qaytarmagan holatlar uchun zaxira (bot username sozlanmagan bo'lsa)
 export const TELEGRAM_BOT_USERNAME =
@@ -27,5 +27,5 @@ export function getFrontendUrl() {
   const fromEnv = process.env.NEXT_PUBLIC_FRONTEND_URL;
   if (fromEnv) return fromEnv.replace(/\/+$/, '');
   if (typeof window !== 'undefined') return window.location.origin;
-  return 'https://maktab16.uz';
+  return 'https://husandev.uz';
 }

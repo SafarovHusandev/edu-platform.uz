@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Eye, Star, X } from 'lucide-react';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { OptionShape, optionStyle } from '@/components/live-quiz/option-styles';
 import { boardButton } from '@/components/super-teacher/board-layout';
 import { PRAISES, RETRY_HINTS, starsForAttempts } from '@/lib/board-lesson';
@@ -111,7 +111,7 @@ export function ExerciseView({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        <QuestionMarkdown text={exercise.text} variant="board" className="w-full" />
+        <RichText text={exercise.text} variant="board" className="w-full" />
         {image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" className="max-h-[34vh] max-w-full rounded-2xl object-contain shadow-xl" />

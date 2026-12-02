@@ -76,6 +76,7 @@ import {
   validateSlides,
 } from '@/lib/board-lesson';
 import { newQuestion } from '@/lib/live-quiz';
+import { isRichTextEmpty } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import type { BoardLesson, BoardLessonDraft, BoardLessonSlide, LessonThemeKey } from '@/types/board-lesson';
 import type { LiveQuizQuestion } from '@/types/live-quiz';
@@ -154,8 +155,8 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
   // Muharrirda hali hech narsa yozilmagan (yangi darsning bo'sh holati)
   const isBlank =
     !title.trim() &&
-    slides.every((i) => !i.slide.title.trim() && !i.slide.body.trim() && !i.slide.image) &&
-    exercises.every((i) => !i.question.text.trim());
+    slides.every((i) => !i.slide.title.trim() && isRichTextEmpty(i.slide.body) && !i.slide.image) &&
+    exercises.every((i) => isRichTextEmpty(i.question.text));
 
   function applyDraft(draft: BoardLessonDraft, requested: AiRequestedCounts) {
     const d = normalizeDraft(draft);

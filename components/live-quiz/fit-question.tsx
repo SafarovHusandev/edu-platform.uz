@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { toServerUrl } from '@/lib/live-quiz';
 import { cn } from '@/lib/utils';
 
@@ -81,7 +81,7 @@ export function FitQuestion({
         className
       )}
     >
-      <QuestionMarkdown text={text} variant="phone" onImageClick={onImageClick} />
+      <RichText text={text} variant="phone" onImageClick={onImageClick} />
       {imageUrl && (
         <button
           type="button"

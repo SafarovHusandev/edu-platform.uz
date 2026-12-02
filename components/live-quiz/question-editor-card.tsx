@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { MarkdownField } from '@/components/live-quiz/markdown-field';
+import { RichTextField } from '@/components/live-quiz/rich-text-field';
 import { OptionBadge, optionStyle } from '@/components/live-quiz/option-styles';
 import { uploadLiveQuizImage } from '@/hooks/use-live-quizzes';
 import {
@@ -41,6 +41,7 @@ import {
   toServerUrl,
   validateImageFile,
 } from '@/lib/live-quiz';
+import { isRichTextEmpty } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import type { LiveQuizQuestion, PointsMultiplier } from '@/types/live-quiz';
 
@@ -210,11 +211,11 @@ export function QuestionEditorCard({
         <div className="flex flex-col gap-5 border-t border-border p-4 sm:p-5">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`lq-text-${id}`}>Savol matni</Label>
-            <MarkdownField
+            <RichTextField
               id={`lq-text-${id}`}
               value={question.text}
               onChange={(text) => onChange({ text })}
-              invalid={hasErrors && !question.text.trim()}
+              invalid={hasErrors && isRichTextEmpty(question.text)}
               upload={upload}
             />
           </div>

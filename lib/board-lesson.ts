@@ -17,7 +17,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
-import { LIVE_LIMITS, countMarkdownImages, newQuestion, validateQuestions } from '@/lib/live-quiz';
+import { LIVE_LIMITS, newQuestion, validateQuestions } from '@/lib/live-quiz';
+import { isRichTextEmpty, richTextProblems, toHtml } from '@/lib/rich-text';
 import type { LiveQuizQuestion } from '@/types/live-quiz';
 import type {
   BoardLessonDraft,
@@ -154,46 +155,19 @@ export function sanitizeSlide(s: BoardLessonSlide): BoardLessonSlide {
   };
 }
 
-// Backend markdown'da faqat ![](/uploads/board-lessons/...) rasmlarini qabul qiladi:
-// base64, tashqi havola va HTML <img> rad etiladi
-const MD_IMAGE_SRC_RE = /!\[[^\]]*\]\(\s*<?([^)\s>]*)/g;
-
-export function markdownImageProblems(text: string) {
-  const problems: string[] = [];
-  if (/<img\b/i.test(text)) problems.push('HTML <img> ishlatmang — rasmni muharrir tugmasi bilan qo’shing');
-  for (const match of text.matchAll(MD_IMAGE_SRC_RE)) {
-    const src = match[1] ?? '';
-    if (src.startsWith('data:')) {
-      problems.push("Matnga qo'yilgan rasm yuklanmagan (base64) — rasmni qayta qo'shing");
-      break;
-    }
-    if (!src.startsWith('/uploads/')) {
-      problems.push('Tashqi havoladagi rasm qabul qilinmaydi — rasmni yuklab qo’shing');
-      break;
-    }
-  }
-  return problems;
-}
-
+// Matn (HTML) tekshiruvi — rasm manbalari ham — validateQuestions ichida (richTextProblems)
 export function validateExercises(questions: LiveQuizQuestion[]) {
-  const errors = validateQuestions(questions);
-  questions.forEach((q, i) => {
-    const extra = markdownImageProblems(q.text);
-    if (extra.length) errors[i] = [...(errors[i] ?? []), ...extra];
-  });
-  return errors;
+  return validateQuestions(questions);
 }
 
 export function validateSlides(slides: BoardLessonSlide[]) {
   const errors: Record<number, string[]> = {};
   slides.forEach((s, i) => {
     const list: string[] = [];
-    if (!s.title.trim() && !s.body.trim() && !s.image) list.push("Slayd bo'sh — sarlavha, matn yoki rasm qo'shing");
-    if (s.body.length > LESSON_LIMITS.slideBodyMax) list.push('Matn 2000 belgidan oshmasin');
-    if (countMarkdownImages(s.body) > LIVE_LIMITS.imagesPerText)
-      list.push("Matnda ko'pi bilan 3 ta rasm bo'lishi mumkin");
+    const emptyBody = isRichTextEmpty(s.body);
+    if (!s.title.trim() && emptyBody && !s.image) list.push("Slayd bo'sh — sarlavha, matn yoki rasm qo'shing");
+    if (!emptyBody) list.push(...richTextProblems(s.body));
     if (s.layout !== 'text' && !s.image) list.push('Bu ko’rinish uchun rasm yuklang');
-    list.push(...markdownImageProblems(s.body));
     if (list.length) errors[i] = list;
   });
   return errors;
@@ -207,17 +181,21 @@ export function starsForAttempts(wrongAttempts: number, revealed: boolean) {
 
 // AI qoralamasini muharrir qabul qiladigan holatga keltirish: uzunliklar qirqiladi,
 // noma'lum belgi/rang tashlanadi, variantlar 2–4 ta, correctIndex chegarada.
-// AI rasm yuklamaydi — slaydlar faqat matnli, markdown rasmlari olib tashlanadi.
+// AI rasm yuklamaydi — slaydlar faqat matnli, rasmlar olib tashlanadi.
+// Matn (HTML) qirqilmaydi — teg o'rtasidan kesilib buzilardi; uzunlikni backend cheklaydi.
 export function normalizeDraft(draft: BoardLessonDraft) {
   const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  const noImages = (text: string) => text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<img\b[^>]*>/gi, '');
+  const noImages = (v: unknown) =>
+    toHtml(typeof v === 'string' ? v : '')
+      .replace(/<img\b[^>]*>/gi, '')
+      .trim();
   const themeOk = (t: unknown): t is LessonThemeKey => typeof t === 'string' && t in LESSON_THEMES;
 
   const slides: BoardLessonSlide[] = (draft.slides ?? [])
     .slice(0, LESSON_LIMITS.slidesMax)
     .map((s) => ({
       title: clip(s.title, LESSON_LIMITS.slideTitleMax),
-      body: clip(noImages(String(s.body ?? '')), LESSON_LIMITS.slideBodyMax),
+      body: isRichTextEmpty(noImages(s.body)) ? '' : noImages(s.body),
       image: null,
       layout: 'text' as const,
       icon: s.icon && LESSON_ICONS[s.icon] ? s.icon : 'lightbulb',
@@ -234,7 +212,7 @@ export function normalizeDraft(draft: BoardLessonDraft) {
         .slice(0, LIVE_LIMITS.optionsMax);
       const correct = Number(e.correctIndex);
       return {
-        text: clip(noImages(String(e.text ?? '')), LIVE_LIMITS.textMax),
+        text: isRichTextEmpty(noImages(e.text)) ? '' : noImages(e.text),
         image: null,
         options,
         correctIndex: Number.isInteger(correct) && correct >= 0 && correct < options.length ? correct : 0,

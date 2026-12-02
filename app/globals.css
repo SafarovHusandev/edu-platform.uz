@@ -576,15 +576,10 @@
   }
 }
 
-/* ---------- Jonli viktorina: savol markdown'i (QuestionMarkdown) ---------- */
-.live-md.wmde-markdown {
-  --color-fg-default: currentColor;
-  --color-canvas-default: transparent;
-  --color-canvas-subtle: color-mix(in oklch, currentColor 8%, transparent);
-  --color-border-default: color-mix(in oklch, currentColor 20%, transparent);
-  --color-border-muted: color-mix(in oklch, currentColor 14%, transparent);
-  --color-neutral-muted: color-mix(in oklch, currentColor 12%, transparent);
-  --color-accent-fg: var(--primary);
+/* ---------- Jonli viktorina / interaktiv dars: HTML matn (RichText) ---------- */
+/* Tailwind preflight ro'yxat, sarlavha va h.k. uslublarini o'chiradi — shu yerda qaytariladi.
+   O'lchamlar em'da: matn variant shriftiga (doska, telefon --q-fit, karta) ergashadi. */
+.live-md {
   background: transparent;
   color: inherit;
   font-family: inherit;
@@ -592,38 +587,106 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.live-md.wmde-markdown > :first-child {
+.live-md > :first-child {
   margin-top: 0;
 }
-.live-md.wmde-markdown > :last-child {
+.live-md > :last-child {
   margin-bottom: 0;
 }
-.live-md.wmde-markdown img {
+.live-md :where(p, div, ul, ol, blockquote, pre, table) {
+  margin: 0 0 0.5em;
+}
+.live-md :where(ul) {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.live-md :where(ol) {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.live-md :where(blockquote) {
+  border-left: 0.2em solid color-mix(in oklch, currentColor 35%, transparent);
+  padding-left: 0.7em;
+  opacity: 0.9;
+}
+.live-md :where(code) {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+  padding: 0.1em 0.3em;
+  border-radius: 0.3em;
+  background: color-mix(in oklch, currentColor 10%, transparent);
+}
+.live-md :where(pre) {
+  padding: 0.5em 0.7em;
+  border-radius: 0.5em;
+  background: color-mix(in oklch, currentColor 10%, transparent);
+  white-space: pre-wrap;
+}
+.live-md :where(pre code) {
+  padding: 0;
+  background: none;
+}
+.live-md :where(a) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.live-md :where(hr) {
+  margin: 0.6em 0;
+  border-color: color-mix(in oklch, currentColor 25%, transparent);
+}
+.live-md :where(table) {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+.live-md :where(th, td) {
+  border: 1px solid color-mix(in oklch, currentColor 25%, transparent);
+  padding: 0.2em 0.5em;
+}
+.live-md :where(sub, sup) {
+  font-size: 0.7em;
+}
+.live-md img {
   display: inline-block;
   max-width: 100%;
+  height: auto;
   max-height: var(--live-md-img-max, 16rem);
   object-fit: contain;
   border-radius: 0.75rem;
   background: transparent;
 }
-.live-md.wmde-markdown h1,
-.live-md.wmde-markdown h2,
-.live-md.wmde-markdown h3 {
-  border-bottom: 0;
+.live-md h1,
+.live-md h2,
+.live-md h3,
+.live-md h4 {
+  margin: 0 0 0.35em;
   font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.live-md h1 {
+  font-size: 1.6em;
+}
+.live-md h2 {
+  font-size: 1.35em;
+}
+.live-md h3 {
+  font-size: 1.15em;
+}
+.live-md h4 {
+  font-size: 1em;
 }
 .live-md .live-md-zoom {
   cursor: zoom-in;
   display: inline-block;
 }
-.live-md-board.wmde-markdown {
+.live-md-board {
   --live-md-img-max: 38vh;
   font-size: clamp(1.75rem, 3.2vw, 3.25rem);
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
 }
-.live-md-phone.wmde-markdown {
+.live-md-phone {
   /* Javob tugmalaridan doim kattaroq: 360px telefonda ~24px, kompyuterda 64px gacha */
   --live-md-img-max: clamp(10rem, 22vh, 18rem);
   /* --q-fit: FitQuestion blokka sig'adigan o'lchamni beradi (uzun savol kichrayadi) */
@@ -631,33 +694,62 @@
   font-weight: 700;
   line-height: 1.3;
 }
-.live-fit-question .live-md.wmde-markdown img {
+.live-fit-question .live-md img {
   max-height: 16svh;
 }
-.live-md-card.wmde-markdown {
+.live-md-card {
   --live-md-img-max: 12rem;
   font-size: 0.95rem;
 }
 
-/* Muharrir (MDEditor) — loyiha tokenlariga moslash */
-.live-md-editor .w-md-editor {
-  --color-canvas-default: var(--card);
-  --color-fg-default: var(--foreground);
-  --color-border-default: var(--input);
+/* Muharrir (Jodit) — loyiha tokenlariga moslash */
+.live-rich-editor .jodit-container:not(.jodit_inline) {
+  border-color: var(--input);
   border-radius: 0.75rem;
-  box-shadow: 0 0 0 1px var(--input);
+  background: var(--card);
+  overflow: hidden;
+}
+.live-rich-editor .jodit-toolbar__box:not(:empty) {
+  background: var(--muted);
+  border-color: var(--input);
+}
+.live-rich-editor .jodit-workplace,
+.live-rich-editor .jodit-wysiwyg {
   background: var(--card);
   color: var(--foreground);
 }
-.live-md-editor .w-md-editor-toolbar {
-  background: var(--muted);
-  border-color: var(--input);
-  border-radius: 0.75rem 0.75rem 0 0;
+.live-rich-editor .jodit-wysiwyg {
+  font-size: 15px;
+  line-height: 1.5;
 }
-.live-md-editor .w-md-editor-text-pre > code,
-.live-md-editor .w-md-editor-text-input {
-  font-size: 15px !important;
-  line-height: 1.5 !important;
+.live-rich-editor .jodit-wysiwyg img {
+  max-width: 100%;
+  height: auto;
+}
+.live-rich-editor .jodit-wysiwyg :where(ul) {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.live-rich-editor .jodit-wysiwyg :where(ol) {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.live-rich-editor .jodit-wysiwyg :where(h1, h2, h3, h4) {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.live-rich-editor .jodit-wysiwyg :where(h1) {
+  font-size: 1.6em;
+}
+.live-rich-editor .jodit-wysiwyg :where(h2) {
+  font-size: 1.35em;
+}
+.live-rich-editor .jodit-wysiwyg :where(h3) {
+  font-size: 1.15em;
+}
+.live-rich-editor .jodit-wysiwyg :where(blockquote) {
+  border-left: 3px solid var(--input);
+  padding-left: 0.7em;
 }
 
 @keyframes live-pop-in {
@@ -683,30 +775,30 @@
 }
 
 /* ---------- Interaktiv dars (Super-ustoz → doska) ---------- */
-.live-md-slide.wmde-markdown {
+.live-md-slide {
   --live-md-img-max: 40vh;
   font-size: clamp(1.4rem, 2.3vw, 2.6rem);
   font-weight: 500;
   line-height: 1.4;
 }
-.live-md-slide.wmde-markdown strong {
+.live-md-slide strong {
   color: var(--lesson-accent, inherit);
 }
-.live-md-slide.wmde-markdown ul,
-.live-md-slide.wmde-markdown ol {
+.live-md-slide ul,
+.live-md-slide ol {
   padding-left: 1.3em;
 }
-.live-md-slide.wmde-markdown li + li {
+.live-md-slide li + li {
   margin-top: 0.3em;
 }
-.live-md-slide.wmde-markdown blockquote {
+.live-md-slide blockquote {
   border-left: 0.25em solid var(--lesson-accent, currentColor);
   background: rgb(255 255 255 / 0.1);
   border-radius: 0 0.75rem 0.75rem 0;
   padding: 0.4em 0.8em;
   color: inherit;
 }
-.live-md-slide.wmde-markdown code {
+.live-md-slide code {
   background: rgb(0 0 0 / 0.25);
   color: inherit;
 }

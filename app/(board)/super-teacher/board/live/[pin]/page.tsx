@@ -39,7 +39,7 @@ import {
   useCountdown,
   type BoardQuestionData,
 } from '@/components/live-quiz/board-views';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { PlayerAvatar } from '@/components/live-quiz/player-avatars';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { ackField, useLiveSocket, type LiveCall } from '@/hooks/use-live-socket';
@@ -227,7 +227,7 @@ function Reveal({
           <span className="rounded-full bg-white/15 px-4 py-1.5 font-heading text-[clamp(1.1rem,1.6vw,1.6rem)] font-bold tabular-nums">
             {reveal.index + 1} / {question.total}
           </span>
-          <QuestionMarkdown
+          <RichText
             text={question.text}
             variant="board"
             className="min-w-0 flex-1 !text-left !text-[clamp(1.25rem,2vw,2.25rem)]"

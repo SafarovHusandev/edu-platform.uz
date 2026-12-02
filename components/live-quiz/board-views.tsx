@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Flame, Users, Zap } from 'lucide-react';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { PlayerAvatar } from '@/components/live-quiz/player-avatars';
 import { OptionShape, optionStyle } from '@/components/live-quiz/option-styles';
 import { toServerUrl } from '@/lib/live-quiz';
@@ -366,7 +366,7 @@ export function QuestionIntro({
       </div>
 
       <div className="live-pop-in w-full max-w-6xl rounded-3xl bg-white px-[clamp(1.5rem,4vw,4rem)] py-[clamp(1.25rem,3vh,3rem)] text-[#141B3D] shadow-[0_12px_0_rgb(0_0_0/0.25)]">
-        <QuestionMarkdown
+        <RichText
           text={question.text}
           variant="board"
           className="w-full !text-[clamp(1.75rem,3.6vw,4rem)] font-bold"
@@ -424,7 +424,7 @@ export function BoardQuestion({
 
       <div className="flex flex-1 items-center gap-6">
         <div className="flex min-w-0 flex-1 flex-col items-center gap-4">
-          <QuestionMarkdown text={question.text} variant="board" className="w-full" />
+          <RichText text={question.text} variant="board" className="w-full" />
           {image && (
             // eslint-disable-next-line @next/next/no-img-element
             <img

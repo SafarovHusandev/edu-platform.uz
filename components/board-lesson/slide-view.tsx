@@ -2,9 +2,10 @@
 
 import { createElement } from 'react';
 import { Star } from 'lucide-react';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { LESSON_ICONS, lessonTheme } from '@/lib/board-lesson';
 import { toServerUrl } from '@/lib/live-quiz';
+import { isRichTextEmpty } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import type { BoardLessonSlide, LessonThemeKey } from '@/types/board-lesson';
 
@@ -101,7 +102,7 @@ export function SlideView({
     </div>
   );
 
-  const body = slide.body.trim() && <QuestionMarkdown text={slide.body} variant="slide" />;
+  const body = !isRichTextEmpty(slide.body) && <RichText text={slide.body} variant="slide" />;
 
   if (layout === 'image') {
     return (

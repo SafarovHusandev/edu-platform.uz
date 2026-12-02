@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { MarkdownField } from '@/components/live-quiz/markdown-field';
+import { RichTextField } from '@/components/live-quiz/rich-text-field';
 import { LessonIcon } from '@/components/board-lesson/slide-view';
 import { uploadBoardLessonImage } from '@/hooks/use-board-lessons';
 import {
@@ -184,7 +184,7 @@ export function SlideEditorCard({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`ls-body-${id}`}>Matn</Label>
-            <MarkdownField
+            <RichTextField
               id={`ls-body-${id}`}
               value={slide.body}
               onChange={(body) => onChange({ body })}

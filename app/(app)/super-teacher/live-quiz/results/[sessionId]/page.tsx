@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { QuestionMarkdown } from '@/components/live-quiz/question-markdown';
+import { RichText } from '@/components/live-quiz/rich-text';
 import { OptionShape, optionStyle } from '@/components/live-quiz/option-styles';
 import { useLiveSessionResult } from '@/hooks/use-live-quizzes';
 import { ApiError } from '@/lib/api-client';
@@ -60,7 +60,7 @@ function QuestionDistribution({ stats }: { stats: QuestionStats }) {
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft font-heading text-sm font-bold text-primary">
           {stats.index + 1}
         </span>
-        <QuestionMarkdown text={stats.question.text} variant="card" className="min-w-0 flex-1" />
+        <RichText text={stats.question.text} variant="card" className="min-w-0 flex-1" />
       </div>
       <div className="flex flex-col gap-2">
         {stats.question.options.map((option, i) => {

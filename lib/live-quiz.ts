@@ -1,5 +1,6 @@
 import { ASSET_URL } from '@/lib/config';
 import { ApiError } from '@/lib/api-client';
+import { isRichTextEmpty, plainPreview, richTextProblems } from '@/lib/rich-text';
 import type { LiveQuizQuestion, PointsMultiplier } from '@/types/live-quiz';
 
 // Socket.IO namespace — server manzili (REST bilan bir xil host)
@@ -36,20 +37,9 @@ export function toServerUrl(src?: string | null) {
   return src.startsWith('/') ? `${ASSET_URL}${src}` : src;
 }
 
-const MD_IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
-
-export function countMarkdownImages(text: string) {
-  return text.match(MD_IMAGE_RE)?.length ?? 0;
-}
-
-// Telefon va kartalar uchun qisqa matn: rasm va markdown belgilarisiz
+// Telefon va kartalar uchun qisqa matn: rasm va teglarsiz
 export function plainQuestionText(text: string, max = 80) {
-  const plain = text
-    .replace(MD_IMAGE_RE, '')
-    .replace(/[#>*_`~\-[\]()|]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return plain.length > max ? `${plain.slice(0, max - 1)}…` : plain;
+  return plainPreview(text, max);
 }
 
 // Yuklashdan oldingi tekshiruv. Xato bo'lsa — matn, aks holda null.
@@ -75,10 +65,8 @@ export function validateQuestions(questions: LiveQuizQuestion[]) {
   const errors: Record<number, string[]> = {};
   questions.forEach((q, i) => {
     const list: string[] = [];
-    if (!q.text.trim()) list.push('Savol matnini kiriting');
-    if (q.text.length > LIVE_LIMITS.textMax) list.push('Matn 2000 belgidan oshmasin');
-    if (countMarkdownImages(q.text) > LIVE_LIMITS.imagesPerText)
-      list.push("Matnda ko'pi bilan 3 ta rasm bo'lishi mumkin");
+    if (isRichTextEmpty(q.text)) list.push('Savol matnini kiriting');
+    else list.push(...richTextProblems(q.text));
     const filled = q.options.filter((o) => o.trim());
     if (filled.length < LIVE_LIMITS.optionsMin) list.push('Kamida 2 ta variant kiriting');
     else if (filled.length !== q.options.length) list.push("Bo'sh variantni to'ldiring yoki o'chiring");

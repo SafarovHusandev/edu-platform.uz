@@ -30,6 +30,9 @@ export function PhoneInput({
         +998
       </span>
       <Input
+        // Brauzer avval kiritilgan raqamlarni ("+998..." bilan) taklif qilmasin —
+        // ular 9 xonali maydonga to'g'ri sig'maydi
+        autoComplete="off"
         {...props}
         type="tel"
         inputMode="numeric"

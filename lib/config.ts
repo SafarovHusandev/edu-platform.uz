@@ -4,7 +4,7 @@ export const ASSET_URL = process.env.NEXT_PUBLIC_ASSET_URL ?? 'https://edu-serve
 
 // Backend deepLink qaytarmagan holatlar uchun zaxira (bot username sozlanmagan bo'lsa)
 export const TELEGRAM_BOT_USERNAME =
-  process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? 'client_register_bot';
+  process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME ?? 'edu_platform_uz_bot';
 
 // Platformaning rasmiy Telegram kanali (yangiliklar, e'lonlar)
 export const TELEGRAM_CHANNEL_URL = 'https://t.me/edu_Platform_Uz';

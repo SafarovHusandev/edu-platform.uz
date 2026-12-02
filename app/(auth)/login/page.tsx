@@ -19,6 +19,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { AuthTabs } from '@/components/auth/auth-tabs';
+import { TelegramQrLogin } from '@/components/auth/telegram-qr-login';
+import { TELEGRAM_BOT_USERNAME } from '@/lib/config';
 import { useLogin, useTelegramLogin } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
 
@@ -209,7 +211,7 @@ function LoginForm() {
             className="w-full"
             onClick={() => setTab('telegram')}
           >
-            <Send className="size-4" /> Telegram kod bilan kirish
+            <Send className="size-4" /> Telegram orqali kirish (QR)
           </Button>
         </div>
       ) : (
@@ -217,47 +219,36 @@ function LoginForm() {
           <div>
             <h2 className="font-heading text-[28px] font-bold">Telegram orqali</h2>
             <p className="mt-1 text-secondary-foreground">
-              Botdan olingan tasdiqlash kodini kiriting.
+              Telefoningizda QR kodni skanerlang va botda tasdiqlang.
             </p>
           </div>
 
-          <ol className="flex flex-col gap-2.5 rounded-[18px] border border-border bg-card p-4 text-[15px]">
-            <li className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
-                1
-              </span>
-              <span>
-                Botni oching:{' '}
-                <a
-                  href="https://t.me/edu_platform_uz_bot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary hover:underline"
-                >
-                  @edu_platform_uz_bot
-                </a>
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
-                2
-              </span>
-              <span>
-                <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[13px] font-semibold">
-                  /start
-                </code>{' '}
-                buyrug&apos;ini yuboring
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
-                3
-              </span>
-              <span>Olingan 6 xonali kodni quyida kiriting</span>
-            </li>
-          </ol>
+          <TelegramQrLogin onSuccess={() => router.push(redirect || '/dashboard')} />
+
           <p className="text-sm text-muted-foreground">
-            Yangi hisobga kod administrator tasdiqlagandan keyin beriladi.
+            Yangi hisob bilan administrator tasdiqlagandan keyin kirish mumkin.
+          </p>
+
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            yoki kod bilan
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <p className="-mb-2 text-sm text-secondary-foreground">
+            <a
+              href={`https://t.me/${TELEGRAM_BOT_USERNAME}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-primary hover:underline"
+            >
+              @{TELEGRAM_BOT_USERNAME}
+            </a>{' '}
+            botiga{' '}
+            <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[13px] font-semibold">
+              /login
+            </code>{' '}
+            yuboring va olingan 6 xonali kodni kiriting.
           </p>
 
           <Form {...telegramForm}>

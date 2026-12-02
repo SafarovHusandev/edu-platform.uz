@@ -92,6 +92,13 @@ export function useTelegramLogin() {
   });
 }
 
+// QR orqali kirish (components/auth/telegram-qr-login.tsx) — bot tasdiqlagach
+// /auth/qr/status qaytargan user+token'ni saqlaydi
+export function completeQrLogin(res: AuthResponse) {
+  persistSession(res);
+  toast.success('Xush kelibsiz!');
+}
+
 // Telegram Mini App ichida avtomatik kirish. 404 (botga hali yozilmagan) va
 // 401 (initData eskirgan) holatlari chaqiruvchi komponentda alohida ekran
 // sifatida ko'rsatiladi — shu sabab bu yerda toast chiqarilmaydi.

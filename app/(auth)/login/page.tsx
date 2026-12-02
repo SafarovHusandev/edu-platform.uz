@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/form';
 import { AuthTabs } from '@/components/auth/auth-tabs';
 import { TelegramQrLogin } from '@/components/auth/telegram-qr-login';
-import { TELEGRAM_BOT_USERNAME } from '@/lib/config';
 import { useLogin, useTelegramLogin } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
 
@@ -33,12 +32,6 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-
-const telegramSchema = z.object({
-  code: z.string().min(4, { error: "Kodni to'liq kiriting" }),
-});
-
-type TelegramFormValues = z.infer<typeof telegramSchema>;
 
 function LoginForm() {
   const router = useRouter();
@@ -55,10 +48,6 @@ function LoginForm() {
     defaultValues: { phone: '', password: '' },
   });
 
-  const telegramForm = useForm<TelegramFormValues>({
-    resolver: zodResolver(telegramSchema),
-    defaultValues: { code: '' },
-  });
   const [tab, setTab] = useState<'login' | 'telegram'>(
     tgCode || searchParams.get('tab') === 'telegram' ? 'telegram' : 'login'
   );
@@ -105,14 +94,6 @@ function LoginForm() {
         },
       }
     );
-  }
-
-  function onTelegramSubmit(values: TelegramFormValues) {
-    telegramLogin.mutate(values, {
-      onSuccess: () => {
-        router.push(redirect || '/dashboard');
-      },
-    });
   }
 
   return (
@@ -228,73 +209,6 @@ function LoginForm() {
           <p className="text-sm text-muted-foreground">
             Yangi hisob bilan administrator tasdiqlagandan keyin kirish mumkin.
           </p>
-
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            yoki kod bilan
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <p className="-mb-2 text-sm text-secondary-foreground">
-            <a
-              href={`https://t.me/${TELEGRAM_BOT_USERNAME}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-primary hover:underline"
-            >
-              @{TELEGRAM_BOT_USERNAME}
-            </a>{' '}
-            botiga{' '}
-            <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[13px] font-semibold">
-              /login
-            </code>{' '}
-            yuboring va olingan 6 xonali kodni kiriting.
-          </p>
-
-          <Form {...telegramForm}>
-            <form
-              onSubmit={telegramForm.handleSubmit(onTelegramSubmit)}
-              className="flex flex-col gap-4"
-            >
-              <FormField
-                control={telegramForm.control}
-                name="code"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tasdiqlash kodi</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="123456"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        {...field}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          field.onChange(value);
-                          // 6 ta belgi kiritilishi bilan avtomatik yuborish —
-                          // foydalanuvchi "Tasdiqlash" tugmasini bosishi shart emas.
-                          if (value.length === 6 && !telegramLogin.isPending) {
-                            telegramForm.handleSubmit(onTelegramSubmit)();
-                          }
-                        }}
-                        className="text-center font-heading text-lg tracking-[0.3em]"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" size="lg" className="w-full" disabled={telegramLogin.isPending}>
-                {telegramLogin.isPending ? (
-                  <Loader2 className="size-5 animate-spin" />
-                ) : (
-                  <>
-                    <Send className="size-4" /> Tasdiqlash
-                  </>
-                )}
-              </Button>
-            </form>
-          </Form>
         </div>
       )}
 

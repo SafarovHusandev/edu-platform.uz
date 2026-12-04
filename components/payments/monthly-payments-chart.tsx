@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { BarChart3, CalendarDays, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, type BarShapeProps } from 'recharts';
 import {
   ChartContainer,
   ChartLegend,
@@ -20,47 +21,81 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { SectionCard } from '@/components/dashboard/dashboard-ui';
-import { useMonthlyPayments, type MonthlyPaymentsRow } from '@/hooks/use-stats';
+import {
+  useDailyPayments,
+  useMonthlyPayments,
+  type DailyPaymentsRow,
+  type MonthlyPaymentsRow,
+} from '@/hooks/use-stats';
 import { PAYMENT_PURPOSE_LABELS } from '@/lib/payment-status';
 import { formatNumber, fromTiyin } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { PaymentPurpose } from '@/types';
 
-const MONTH_NAMES = [
-  'Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek',
-];
-const MONTH_NAMES_FULL = [
+const MONTHS_SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+const MONTHS_FULL = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
   'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr',
 ];
 
-const PURPOSES: PaymentPurpose[] = ['wallet', 'course', 'premium', 'donation'];
+// Pastdan yuqoriga taxlanish tartibi — legend ham shu tartibda chiqadi
+const PURPOSES: PaymentPurpose[] = ['wallet', 'premium', 'course', 'donation'];
 
 const chartConfig = {
   wallet: { label: PAYMENT_PURPOSE_LABELS.wallet, color: 'var(--chart-1)' },
-  course: { label: PAYMENT_PURPOSE_LABELS.course, color: 'var(--chart-3)' },
   premium: { label: PAYMENT_PURPOSE_LABELS.premium, color: 'var(--chart-2)' },
+  course: { label: PAYMENT_PURPOSE_LABELS.course, color: 'var(--chart-3)' },
   donation: { label: PAYMENT_PURPOSE_LABELS.donation, color: 'var(--chart-4)' },
 } satisfies ChartConfig;
 
-const PERIODS = [
-  { value: '6', label: 'Oxirgi 6 oy' },
-  { value: '12', label: 'Oxirgi 12 oy' },
-  { value: '24', label: 'Oxirgi 24 oy' },
+type RangeKey = '7d' | '30d' | '6m' | '12m' | '24m';
+
+const RANGES: { value: RangeKey; label: string; unit: 'day' | 'month'; count: number }[] = [
+  { value: '7d', label: 'Oxirgi 7 kun', unit: 'day', count: 7 },
+  { value: '30d', label: 'Oxirgi 30 kun', unit: 'day', count: 30 },
+  { value: '6m', label: 'Oxirgi 6 oy', unit: 'month', count: 6 },
+  { value: '12m', label: 'Oxirgi 12 oy', unit: 'month', count: 12 },
+  { value: '24m', label: 'Oxirgi 24 oy', unit: 'month', count: 24 },
 ];
 
-function parseMonth(month: string) {
-  const [y, m] = month.split('-').map(Number);
-  return { year: y, monthIndex: m - 1 };
+type ChartRow = {
+  key: string;
+  short: string;
+  full: string;
+  total: number;
+  count: number;
+} & Record<PaymentPurpose, number>;
+
+function monthRow(row: MonthlyPaymentsRow): ChartRow {
+  const [y, m] = row.month.split('-').map(Number);
+  return {
+    ...toSom(row),
+    key: row.month,
+    short: `${MONTHS_SHORT[m - 1]} ${String(y).slice(2)}`,
+    full: `${MONTHS_FULL[m - 1]} ${y}`,
+  };
 }
 
-function shortMonth(month: string) {
-  const { year, monthIndex } = parseMonth(month);
-  return `${MONTH_NAMES[monthIndex] ?? month} ${String(year).slice(2)}`;
+function dayRow(row: DailyPaymentsRow): ChartRow {
+  const [y, m, d] = row.date.split('-').map(Number);
+  return {
+    ...toSom(row),
+    key: row.date,
+    short: `${d} ${MONTHS_SHORT[m - 1]}`,
+    full: `${d} ${MONTHS_FULL[m - 1]} ${y}`,
+  };
 }
 
-function fullMonth(month: string) {
-  const { year, monthIndex } = parseMonth(month);
-  return `${MONTH_NAMES_FULL[monthIndex] ?? month} ${year}`;
+// Backend tiyinda qaytaradi — diagramma so'mda chiziladi
+function toSom(row: Omit<MonthlyPaymentsRow, 'month'>) {
+  return {
+    total: fromTiyin(row.total),
+    count: row.count,
+    wallet: fromTiyin(row.wallet),
+    course: fromTiyin(row.course),
+    premium: fromTiyin(row.premium),
+    donation: fromTiyin(row.donation),
+  };
 }
 
 // Y o'qi uchun qisqa: 1,2 mln / 350 ming
@@ -71,24 +106,40 @@ function compactSom(som: number) {
   return formatNumber(som);
 }
 
-// Diagramma so'mda chiziladi (backend tiyinda qaytaradi)
-function toChartRows(rows: MonthlyPaymentsRow[]) {
-  return rows.map((row) => ({
-    month: row.month,
-    count: row.count,
-    total: fromTiyin(row.total),
-    wallet: fromTiyin(row.wallet),
-    course: fromTiyin(row.course),
-    premium: fromTiyin(row.premium),
-    donation: fromTiyin(row.donation),
-  }));
+function som(value: number) {
+  return `${formatNumber(Math.round(value))} so'm`;
+}
+
+// Taxlamaning eng yuqori (nolga teng bo'lmagan) qismigina yumaloq tepaga ega bo'ladi
+function topPurpose(row: ChartRow) {
+  for (let i = PURPOSES.length - 1; i >= 0; i -= 1) {
+    if (row[PURPOSES[i]] > 0) return PURPOSES[i];
+  }
+  return null;
+}
+
+function StackSegment(props: BarShapeProps & { purpose: PaymentPurpose }) {
+  const { x = 0, y = 0, width = 0, height = 0, fill, payload, purpose } = props;
+  if (!height || height <= 0 || !width) return null;
+  const rounded = topPurpose(payload as ChartRow) === purpose;
+  const r = rounded ? Math.min(6, width / 2, height) : 0;
+  const d = `M${x},${y + height} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + width - r},${y} Q${x + width},${y} ${x + width},${y + r} L${x + width},${y + height} Z`;
+  return <path d={d} fill={fill} />;
 }
 
 export function MonthlyPaymentsChart() {
-  const [period, setPeriod] = useState('12');
-  const query = useMonthlyPayments(Number(period));
+  const [rangeKey, setRangeKey] = useState<RangeKey>('6m');
+  const range = RANGES.find((r) => r.value === rangeKey) ?? RANGES[2];
+  const isDaily = range.unit === 'day';
 
-  const rows = query.data ? toChartRows(query.data) : [];
+  const monthly = useMonthlyPayments(range.count, { enabled: !isDaily });
+  const daily = useDailyPayments(range.count, { enabled: isDaily });
+  const query = isDaily ? daily : monthly;
+
+  const rows: ChartRow[] = isDaily
+    ? (daily.data ?? []).map(dayRow)
+    : (monthly.data ?? []).map(monthRow);
+
   const periodTotal = rows.reduce((sum, r) => sum + r.total, 0);
   const periodCount = rows.reduce((sum, r) => sum + r.count, 0);
   const current = rows.at(-1);
@@ -97,24 +148,30 @@ export function MonthlyPaymentsChart() {
     current && previous && previous.total > 0
       ? ((current.total - previous.total) / previous.total) * 100
       : null;
+  const isEmpty = rows.length > 0 && periodTotal === 0;
 
   return (
     <SectionCard
       className="mb-6"
-      title="Oylik to'lovlar"
+      title={
+        <span className="flex items-center gap-2">
+          <BarChart3 className="size-5 text-primary" />
+          To&apos;lovlar dinamikasi
+        </span>
+      }
       action={
         <Select
-          value={period}
-          onValueChange={(v) => setPeriod((v as string) ?? '12')}
-          items={PERIODS}
+          value={rangeKey}
+          onValueChange={(v) => setRangeKey((v as RangeKey) ?? '6m')}
+          items={RANGES.map(({ value, label }) => ({ value, label }))}
         >
-          <SelectTrigger className="w-40" aria-label="Davr">
+          <SelectTrigger className="w-44" aria-label="Davr">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {PERIODS.map((p) => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
+            {RANGES.map((r) => (
+              <SelectItem key={r.value} value={r.value}>
+                {r.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -123,93 +180,133 @@ export function MonthlyPaymentsChart() {
     >
       {query.isError ? (
         <ErrorState onRetry={() => query.refetch()} />
-      ) : query.isLoading ? (
-        <Skeleton className="h-[320px] w-full rounded-xl" />
+      ) : query.isLoading || !query.data ? (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[92px] rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-[320px] w-full rounded-2xl" />
+        </div>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Summary
-              label="Davr bo'yicha jami"
-              value={`${formatNumber(periodTotal)} so'm`}
-              hint={`${formatNumber(periodCount)} ta to'lov`}
+              icon={<Wallet className="size-4" />}
+              label={`${range.label} · jami`}
+              value={som(periodTotal)}
+              hint={`${formatNumber(periodCount)} ta muvaffaqiyatli to'lov`}
             />
             <Summary
-              label="O'rtacha oylik"
-              value={`${formatNumber(Math.round(rows.length ? periodTotal / rows.length : 0))} so'm`}
-            />
-            <Summary
-              label={current ? `${fullMonth(current.month)}` : 'Joriy oy'}
-              value={`${formatNumber(current?.total ?? 0)} so'm`}
+              icon={<CalendarDays className="size-4" />}
+              label={isDaily ? "O'rtacha kunlik" : "O'rtacha oylik"}
+              value={som(rows.length ? periodTotal / rows.length : 0)}
               hint={
-                change === null
-                  ? undefined
-                  : `O'tgan oyga nisbatan ${change >= 0 ? '+' : ''}${formatNumber(Math.round(change * 10) / 10)}%`
+                periodCount ? `O'rtacha chek: ${som(periodTotal / periodCount)}` : undefined
               }
-              hintTone={change === null ? undefined : change >= 0 ? 'up' : 'down'}
+            />
+            <Summary
+              icon={
+                change !== null && change < 0 ? (
+                  <TrendingDown className="size-4" />
+                ) : (
+                  <TrendingUp className="size-4" />
+                )
+              }
+              label={isDaily ? 'Bugun' : current?.full ?? 'Joriy oy'}
+              value={som(current?.total ?? 0)}
+              change={change}
+              changeLabel={isDaily ? 'kechaga nisbatan' : "o'tgan oyga nisbatan"}
             />
           </div>
 
-          <ChartContainer config={chartConfig} className="aspect-auto h-[320px] w-full">
-            <BarChart data={rows} margin={{ left: 4, right: 4, top: 8 }}>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="month"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                tickFormatter={shortMonth}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={64}
-                tickFormatter={(v: number) => compactSom(v)}
-              />
-              <ChartTooltip
-                cursor={false}
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(_, payload) => {
-                      const row = payload?.[0]?.payload as (typeof rows)[number] | undefined;
-                      if (!row) return null;
-                      return (
-                        <div className="flex flex-col gap-0.5">
-                          <span>{fullMonth(row.month)}</span>
-                          <span className="font-normal text-muted-foreground">
-                            Jami: {formatNumber(row.total)} so&apos;m · {formatNumber(row.count)} ta
+          <div className="relative">
+            <ChartContainer
+              config={chartConfig}
+              className="aspect-auto h-[320px] w-full [&_*:focus]:outline-none [&_.recharts-wrapper]:outline-none"
+            >
+              <BarChart data={rows} margin={{ left: 0, right: 0, top: 8 }} barCategoryGap="22%">
+                <CartesianGrid vertical={false} strokeDasharray="4 4" />
+                <XAxis
+                  dataKey="short"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={10}
+                  minTickGap={12}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={76}
+                  tickMargin={6}
+                  tickCount={5}
+                  tickFormatter={(v: number) => compactSom(v)}
+                />
+                <ChartTooltip
+                  cursor={{ radius: 8 }}
+                  content={(props) => (
+                    <ChartTooltipContent
+                      active={props.active}
+                      label={props.label}
+                      className="min-w-56 rounded-xl px-3 py-2.5"
+                      payload={props.payload?.filter((p) => Number(p.value) > 0)}
+                      labelFormatter={() => {
+                        const row = props.payload?.[0]?.payload as ChartRow | undefined;
+                        if (!row) return null;
+                        return (
+                          <div className="mb-1 flex flex-col gap-0.5 border-b border-border pb-1.5">
+                            <span className="text-[13px]">{row.full}</span>
+                            <span className="font-normal text-muted-foreground">
+                              {row.total > 0
+                                ? `Jami ${som(row.total)} · ${formatNumber(row.count)} ta`
+                                : "To'lov bo'lmagan"}
+                            </span>
+                          </div>
+                        );
+                      }}
+                      formatter={(value, name) => (
+                        <div className="flex w-full items-center justify-between gap-4">
+                          <span className="flex items-center gap-1.5 text-muted-foreground">
+                            <span
+                              className="size-2.5 shrink-0 rounded-[3px]"
+                              style={{ background: `var(--color-${name})` }}
+                            />
+                            {chartConfig[name as PaymentPurpose]?.label ?? name}
+                          </span>
+                          <span className="font-medium tabular-nums text-foreground">
+                            {som(Number(value))}
                           </span>
                         </div>
-                      );
-                    }}
-                    formatter={(value, name) => (
-                      <div className="flex w-full items-center justify-between gap-3">
-                        <span className="flex items-center gap-1.5 text-muted-foreground">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
-                            style={{ background: `var(--color-${name})` }}
-                          />
-                          {chartConfig[name as PaymentPurpose]?.label ?? name}
-                        </span>
-                        <span className="font-mono font-medium tabular-nums text-foreground">
-                          {formatNumber(Number(value))} so&apos;m
-                        </span>
-                      </div>
-                    )}
-                  />
-                }
-              />
-              <ChartLegend content={<ChartLegendContent />} />
-              {PURPOSES.map((purpose, i) => (
-                <Bar
-                  key={purpose}
-                  dataKey={purpose}
-                  stackId="payments"
-                  fill={`var(--color-${purpose})`}
-                  radius={i === PURPOSES.length - 1 ? [4, 4, 0, 0] : 0}
+                      )}
+                    />
+                  )}
                 />
-              ))}
-            </BarChart>
-          </ChartContainer>
+                <ChartLegend
+                  itemSorter={null}
+                  content={<ChartLegendContent className="pt-4" />}
+                />
+                {PURPOSES.map((purpose) => (
+                  <Bar
+                    key={purpose}
+                    dataKey={purpose}
+                    stackId="payments"
+                    fill={`var(--color-${purpose})`}
+                    maxBarSize={isDaily && range.count <= 7 ? 64 : 48}
+                    shape={(props: BarShapeProps) => <StackSegment {...props} purpose={purpose} />}
+                  />
+                ))}
+              </BarChart>
+            </ChartContainer>
+            {isEmpty && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-10">
+                <span className="rounded-full border border-border bg-card px-4 py-1.5 text-sm text-muted-foreground shadow-sm">
+                  Bu davrda to&apos;lovlar bo&apos;lmagan
+                </span>
+              </div>
+            )}
+          </div>
         </>
       )}
     </SectionCard>
@@ -217,32 +314,48 @@ export function MonthlyPaymentsChart() {
 }
 
 function Summary({
+  icon,
   label,
   value,
   hint,
-  hintTone,
+  change,
+  changeLabel,
 }: {
+  icon: React.ReactNode;
   label: string;
   value: string;
   hint?: string;
-  hintTone?: 'up' | 'down';
+  change?: number | null;
+  changeLabel?: string;
 }) {
+  const hasChange = change !== undefined && change !== null;
+  const up = hasChange && change >= 0;
   return (
-    <div className="rounded-xl border border-border bg-muted/30 px-4 py-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-lg font-bold tabular-nums">{value}</div>
-      {hint && (
-        <div
-          className={
-            hintTone === 'up'
-              ? 'text-xs text-emerald-600'
-              : hintTone === 'down'
-                ? 'text-xs text-red-600'
-                : 'text-xs text-muted-foreground'
-          }
-        >
-          {hint}
+    <div className="rounded-2xl border border-border bg-gradient-to-br from-muted/50 to-transparent px-4 py-3.5">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          {icon}
+        </span>
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="mt-2 text-xl font-bold tracking-tight tabular-nums">{value}</div>
+      {hasChange ? (
+        <div className="mt-1 flex items-center gap-1.5 text-xs">
+          <span
+            className={cn(
+              'rounded-md px-1.5 py-0.5 font-semibold tabular-nums',
+              up
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'bg-red-500/10 text-red-600 dark:text-red-400'
+            )}
+          >
+            {up ? '+' : ''}
+            {formatNumber(Math.round(change * 10) / 10)}%
+          </span>
+          <span className="text-muted-foreground">{changeLabel}</span>
         </div>
+      ) : (
+        hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
       )}
     </div>
   );

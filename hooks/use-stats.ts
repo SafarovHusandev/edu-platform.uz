@@ -90,3 +90,19 @@ export function useMonthlyPayments(months = 12, options: { enabled?: boolean } =
     enabled: options.enabled ?? true,
   })
 }
+
+export type DailyPaymentsRow = Omit<MonthlyPaymentsRow, "month"> & {
+  date: string // "2026-12-04"
+}
+
+export function useDailyPayments(days = 30, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["payments-daily", days],
+    queryFn: async () => {
+      const res = await api.get<{ days: DailyPaymentsRow[] }>("/stats/payments-daily", { days })
+      return res.days
+    },
+    placeholderData: (prev) => prev,
+    enabled: options.enabled ?? true,
+  })
+}

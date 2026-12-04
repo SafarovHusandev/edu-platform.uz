@@ -66,3 +66,27 @@ export function useStudentStats() {
       unwrapStats(await api.get<StudentStats | { stats: StudentStats }>("/stats/student")),
   })
 }
+
+// Oylik to'lovlar — Toshkent kalendar oyi bo'yicha, summalar tiyinda.
+// To'lovsiz oylar ham 0 bilan keladi.
+export interface MonthlyPaymentsRow {
+  month: string // "2026-12"
+  total: number
+  count: number
+  wallet: number
+  course: number
+  premium: number
+  donation: number
+}
+
+export function useMonthlyPayments(months = 12, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: ["payments-monthly", months],
+    queryFn: async () => {
+      const res = await api.get<{ months: MonthlyPaymentsRow[] }>("/stats/payments-monthly", { months })
+      return res.months
+    },
+    placeholderData: (prev) => prev,
+    enabled: options.enabled ?? true,
+  })
+}

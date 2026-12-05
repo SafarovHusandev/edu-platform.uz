@@ -86,13 +86,19 @@ function getCtx() {
   }
 }
 
-export function playTone(freq: number, durationMs = 120, volume = 0.15, delayMs = 0) {
+export function playTone(
+  freq: number,
+  durationMs = 120,
+  volume = 0.15,
+  delayMs = 0,
+  type: OscillatorType = 'sine'
+) {
   const ctx = getCtx();
   if (!ctx) return;
   const start = ctx.currentTime + delayMs / 1000;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = 'sine';
+  osc.type = type;
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);

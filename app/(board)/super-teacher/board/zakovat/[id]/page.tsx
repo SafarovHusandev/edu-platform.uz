@@ -1,20 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowLeft,
   Brain,
   Check,
   Eye,
   Flag,
+  Loader2,
   Medal,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
   RotateCw,
   Settings2,
-  Sparkles,
   Trash2,
   Trophy,
 } from 'lucide-react';
@@ -22,15 +24,19 @@ import { BoardLayout, boardButton } from '@/components/super-teacher/board-layou
 import { useBoardSound } from '@/components/super-teacher/sound-toggle';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { ZakovatWheel } from '@/components/super-teacher/zakovat-wheel';
+import { useZakovatSet } from '@/hooks/use-zakovat';
+import { ApiError } from '@/lib/api-client';
 import { sounds } from '@/lib/class-roster';
 import { cn } from '@/lib/utils';
+import type { ZakovatSet } from '@/types/zakovat';
 
-const HUB_HREF = '/super-teacher';
-const SETUP_KEY = 'st-zakovat-setup';
-const GAME_KEY = 'st-zakovat-game-v2';
+const LIST_HREF = '/super-teacher/zakovat';
+// Jamoa nomlari qurilmada eslab qolinadi (sinfdan sinfga o'zgaradi, bazaga yozilmaydi)
+const TEAMS_KEY = 'st-zakovat-teams';
+// O'yin holati to'plam bo'yicha: sahifa yangilansa ham davom ettirish mumkin
+const gameKey = (setId: string) => `st-zakovat-game-${setId}`;
 const TEAM_COLORS = ['#D01937', '#1368CE', '#D89E00', '#26890C', '#864CBF', '#0AA3A3', '#E2611B', '#C2185B'];
 const MAX_TEAMS = TEAM_COLORS.length;
-const SECOND_PRESETS = [30, 60, 90, 120];
 
 interface Team {
   id: string;
@@ -44,14 +50,8 @@ interface Question {
   comment: string;
 }
 
-interface Setup {
-  teams: Team[];
-  questions: Question[];
-  seconds: number;
-}
-
 interface Game {
-  // Ochiq savol (o'yindagi savollar ro'yxatidagi tartib raqami) yoki null — g'ildirak
+  // Ochiq savol (to'plamdagi tartib raqami) yoki null — g'ildirak
   current: number | null;
   // Ochilgan savollar id'lari
   played: string[];
@@ -64,49 +64,15 @@ interface Game {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const emptyQuestion = (): Question => ({ id: uid(), text: '', answer: '', comment: '' });
-
-const DEFAULT_SETUP: Setup = {
-  teams: [
-    { id: 't1', name: 'Bilimdonlar' },
-    { id: 't2', name: 'Zukkolar' },
-  ],
-  questions: [emptyQuestion()],
-  seconds: 60,
-};
-
-const SAMPLE_QUESTIONS: Omit<Question, 'id'>[] = [
-  {
-    text: 'Quyosh sistemasidagi eng katta sayyora qaysi?',
-    answer: 'Yupiter',
-    comment: "Yupiterning massasi qolgan barcha sayyoralar massasining yig'indisidan katta.",
-  },
-  {
-    text: "Alisher Navoiyning «Xamsa» asari nechta dostondan iborat?",
-    answer: '5 ta',
-    comment: "«Xamsa» arabcha «beshlik» degani: «Hayrat ul-abror», «Farhod va Shirin», «Layli va Majnun», «Sab'ai sayyor», «Saddi Iskandariy».",
-  },
-  {
-    text: "Kabisa yilida fevral oyi necha kundan iborat bo'ladi?",
-    answer: '29 kun',
-    comment: "Kabisa yili odatda har 4 yilda bir marta keladi va 366 kun bo'ladi.",
-  },
-  {
-    text: "Ibn Sinoning Yevropada asrlar davomida tibbiyot darsligi bo'lgan mashhur asari qanday nomlanadi?",
-    answer: '«Tib qonunlari» («Al-Qonun fit-tib»)',
-    comment: '',
-  },
-  {
-    text: 'Normal atmosfera bosimida toza suv necha gradus Selsiyda qaynaydi?',
-    answer: '100 °C',
-    comment: "Tog'da bosim past bo'lgani uchun suv pastroq haroratda qaynaydi.",
-  },
+const DEFAULT_TEAMS: Team[] = [
+  { id: 't1', name: 'Bilimdonlar' },
+  { id: 't2', name: 'Zukkolar' },
 ];
 
 function load<T>(key: string, fallback: T): T {
   try {
     const raw = typeof window !== 'undefined' ? localStorage.getItem(key) : null;
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
@@ -118,8 +84,6 @@ function save(key: string, value: unknown) {
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 }
-
-const isPlayable = (q: Question) => q.text.trim() !== '' && q.answer.trim() !== '';
 
 const inputClass =
   'w-full rounded-xl bg-white/10 px-4 py-3 text-lg text-white placeholder:text-white/40 outline-none focus:ring-2 focus:ring-white/50';
@@ -139,183 +103,82 @@ function scoresOf(teams: Team[], results: Game['results']) {
   return map;
 }
 
-// ───────────────────────────── Sozlash ─────────────────────────────
+// ───────────────────────────── Jamoalar ─────────────────────────────
 
-function SetupScreen({
-  setup,
+function TeamsScreen({
+  set,
+  teams,
   onChange,
   onStart,
   hasSavedGame,
   onResume,
 }: {
-  setup: Setup;
-  onChange: (s: Setup) => void;
+  set: ZakovatSet;
+  teams: Team[];
+  onChange: (teams: Team[]) => void;
   onStart: () => void;
   hasSavedGame: boolean;
   onResume: () => void;
 }) {
-  const { teams, questions, seconds } = setup;
-  const playableCount = questions.filter(isPlayable).length;
-  const validTeams = teams.filter((t) => t.name.trim()).length;
-  const canStart = validTeams >= 2 && playableCount >= 1;
-
-  const updateTeam = (id: string, name: string) =>
-    onChange({ ...setup, teams: teams.map((t) => (t.id === id ? { ...t, name } : t)) });
-  const updateQuestion = (id: string, patch: Partial<Question>) =>
-    onChange({ ...setup, questions: questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) });
-
-  const addSamples = () => {
-    // Bo'sh birinchi savolni almashtiramiz, qolganlariga qo'shamiz
-    const kept = questions.filter((q) => q.text.trim() || q.answer.trim());
-    onChange({ ...setup, questions: [...kept, ...SAMPLE_QUESTIONS.map((q) => ({ ...q, id: uid() }))] });
-  };
+  const canStart = teams.filter((t) => t.name.trim()).length >= 2;
+  const meta = [set.subject, set.grade ? `${set.grade}-sinf` : null, `${set.questions.length} savol`, `${set.seconds} soniya`]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6">
       <div className="flex flex-wrap items-center gap-4 pr-0 lg:pr-64">
-        <span className="flex size-16 items-center justify-center rounded-2xl bg-white/15">
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-[#FFD45C] text-[#141B3D]">
           <Brain className="size-9" />
         </span>
-        <div>
-          <h1 className="font-heading text-4xl font-bold sm:text-5xl">Zakovat</h1>
-          <p className="text-lg text-white/60">Jamoaviy intellektual o&apos;yin</p>
+        <div className="min-w-0">
+          <h1 className="font-heading text-4xl leading-tight font-bold sm:text-5xl">{set.title}</h1>
+          <p className="text-lg text-white/60">{meta}</p>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        {/* Jamoalar va vaqt */}
-        <div className="flex flex-col gap-6">
-          <section className="flex flex-col gap-3 rounded-[24px] bg-white/5 p-5">
-            <h2 className="flex items-center justify-between font-heading text-2xl font-bold">
-              Jamoalar
-              <span className="text-base font-semibold text-white/50">
-                {teams.length}/{MAX_TEAMS}
-              </span>
-            </h2>
-            {teams.map((team, i) => (
-              <div key={team.id} className="flex items-center gap-2">
-                <span
-                  className="size-10 shrink-0 rounded-xl"
-                  style={{ backgroundColor: TEAM_COLORS[i % TEAM_COLORS.length] }}
-                />
-                <input
-                  value={team.name}
-                  onChange={(e) => updateTeam(team.id, e.target.value)}
-                  placeholder={`${i + 1}-jamoa nomi`}
-                  maxLength={30}
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...setup, teams: teams.filter((t) => t.id !== team.id) })}
-                  disabled={teams.length <= 2}
-                  className={boardButton('secondary', 'min-h-12 min-w-12 shrink-0 px-0')}
-                  aria-label="Jamoani o'chirish"
-                >
-                  <Trash2 className="size-5" />
-                </button>
-              </div>
-            ))}
+      <section className="flex flex-col gap-3 rounded-[24px] bg-white/5 p-5">
+        <h2 className="flex items-center justify-between font-heading text-2xl font-bold">
+          Jamoalar
+          <span className="text-base font-semibold text-white/50">
+            {teams.length}/{MAX_TEAMS}
+          </span>
+        </h2>
+        {teams.map((team, i) => (
+          <div key={team.id} className="flex items-center gap-2">
+            <span
+              className="size-10 shrink-0 rounded-xl"
+              style={{ backgroundColor: TEAM_COLORS[i % TEAM_COLORS.length] }}
+            />
+            <input
+              value={team.name}
+              onChange={(e) => onChange(teams.map((t) => (t.id === team.id ? { ...t, name: e.target.value } : t)))}
+              placeholder={`${i + 1}-jamoa nomi`}
+              maxLength={30}
+              className={inputClass}
+            />
             <button
               type="button"
-              onClick={() =>
-                onChange({ ...setup, teams: [...teams, { id: uid(), name: `${teams.length + 1}-jamoa` }] })
-              }
-              disabled={teams.length >= MAX_TEAMS}
-              className={boardButton('secondary', 'min-h-14 text-lg')}
+              onClick={() => onChange(teams.filter((t) => t.id !== team.id))}
+              disabled={teams.length <= 2}
+              className={boardButton('secondary', 'min-h-12 min-w-12 shrink-0 px-0')}
+              aria-label="Jamoani o'chirish"
             >
-              <Plus className="size-6" /> Jamoa qo&apos;shish
-            </button>
-          </section>
-
-          <section className="flex flex-col gap-3 rounded-[24px] bg-white/5 p-5">
-            <h2 className="font-heading text-2xl font-bold">O&apos;ylash uchun vaqt</h2>
-            <div className="flex flex-wrap gap-2">
-              {SECOND_PRESETS.map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => onChange({ ...setup, seconds: sec })}
-                  className={cn(
-                    'min-h-14 flex-1 rounded-xl px-4 text-xl font-bold transition-colors select-none active:scale-[0.97]',
-                    seconds === sec ? 'bg-white text-[#141B3D]' : 'bg-white/10 text-white'
-                  )}
-                >
-                  {sec} s
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        {/* Savollar */}
-        <section className="flex flex-col gap-4 rounded-[24px] bg-white/5 p-5">
-          <h2 className="flex flex-wrap items-center justify-between gap-2 font-heading text-2xl font-bold">
-            Savollar
-            <span className="text-base font-semibold text-white/50">{playableCount} ta tayyor</span>
-          </h2>
-          {questions.map((q, i) => (
-            <div key={q.id} className="flex flex-col gap-2 rounded-2xl bg-white/5 p-4">
-              <div className="flex items-center justify-between">
-                <span className="font-heading text-lg font-bold text-white/70">{i + 1}-savol</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChange({
-                      ...setup,
-                      questions:
-                        questions.length > 1
-                          ? questions.filter((x) => x.id !== q.id)
-                          : [emptyQuestion()],
-                    })
-                  }
-                  className="rounded-lg p-2 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
-                  aria-label="Savolni o'chirish"
-                >
-                  <Trash2 className="size-5" />
-                </button>
-              </div>
-              <textarea
-                value={q.text}
-                onChange={(e) => updateQuestion(q.id, { text: e.target.value })}
-                placeholder="Savol matni"
-                rows={3}
-                className={cn(inputClass, 'resize-y')}
-              />
-              <input
-                value={q.answer}
-                onChange={(e) => updateQuestion(q.id, { answer: e.target.value })}
-                placeholder="To'g'ri javob"
-                className={inputClass}
-              />
-              <input
-                value={q.comment}
-                onChange={(e) => updateQuestion(q.id, { comment: e.target.value })}
-                placeholder="Izoh (ixtiyoriy)"
-                className={cn(inputClass, 'text-base')}
-              />
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => onChange({ ...setup, questions: [...questions, emptyQuestion()] })}
-              className={boardButton('secondary', 'min-h-14 flex-1 text-lg')}
-            >
-              <Plus className="size-6" /> Savol qo&apos;shish
-            </button>
-            <button
-              type="button"
-              onClick={addSamples}
-              className={boardButton('secondary', 'min-h-14 flex-1 text-lg')}
-            >
-              <Sparkles className="size-6" /> Namuna savollar
+              <Trash2 className="size-5" />
             </button>
           </div>
-        </section>
-      </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => onChange([...teams, { id: uid(), name: `${teams.length + 1}-jamoa` }])}
+          disabled={teams.length >= MAX_TEAMS}
+          className={boardButton('secondary', 'min-h-14 text-lg')}
+        >
+          <Plus className="size-6" /> Jamoa qo&apos;shish
+        </button>
+      </section>
 
-      <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-center gap-3 rounded-[24px] bg-[#141B3D]/90 p-3 backdrop-blur">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         {hasSavedGame && (
           <button type="button" onClick={onResume} className={boardButton('secondary', 'min-h-20 px-8 text-2xl')}>
             <RotateCcw className="size-7" /> Davom ettirish
@@ -329,11 +192,10 @@ function SetupScreen({
         >
           <Play className="size-7" /> {hasSavedGame ? "Yangi o'yin" : "O'yinni boshlash"}
         </button>
-        {!canStart && (
-          <p className="w-full text-center text-base text-white/60">
-            Kamida 2 ta jamoa va javobi yozilgan 1 ta savol kerak
-          </p>
-        )}
+        <Link href={`/super-teacher/zakovat/${set._id}/edit`} className={boardButton('secondary', 'text-lg')}>
+          <Pencil className="size-6" /> Savollarni tahrirlash
+        </Link>
+        {!canStart && <p className="w-full text-center text-base text-white/60">Kamida 2 ta jamoa kerak</p>}
       </div>
     </div>
   );
@@ -688,32 +550,38 @@ function FinalScreen({
 
 // ───────────────────────────── Sahifa ─────────────────────────────
 
-export default function ZakovatPage() {
+function ZakovatGame({ set }: { set: ZakovatSet }) {
   const { muted, button: soundButton } = useBoardSound();
-  const [setup, setSetup] = useState<Setup>(() => load(SETUP_KEY, DEFAULT_SETUP));
-  const [game, setGame] = useState<Game | null>(() => load<Game | null>(GAME_KEY, null));
+  const key = gameKey(set._id);
+  const [teamsDraft, setTeamsDraft] = useState<Team[]>(() => load(TEAMS_KEY, DEFAULT_TEAMS));
+  const [game, setGame] = useState<Game | null>(() => load<Game | null>(key, null));
   const [playing, setPlaying] = useState(false);
 
-  useEffect(() => save(SETUP_KEY, setup), [setup]);
-  useEffect(() => save(GAME_KEY, game), [game]);
+  useEffect(() => save(TEAMS_KEY, teamsDraft), [teamsDraft]);
+  useEffect(() => save(key, game), [key, game]);
 
-  // O'yinda faqat to'liq yozilgan savollar va nomi bor jamoalar qatnashadi
-  const questions = setup.questions.filter(isPlayable);
-  const teams = setup.teams.filter((t) => t.name.trim());
+  const questions: Question[] = set.questions.map((q) => ({
+    id: q._id,
+    text: q.text,
+    answer: q.answer,
+    comment: q.comment ?? '',
+  }));
+  const teams = teamsDraft.filter((t) => t.name.trim());
 
   const startNew = () => {
     setGame({ current: null, played: [], angle: 0, finished: false, results: {} });
     setPlaying(true);
   };
 
-  if (!playing || !game || questions.length === 0) {
+  if (!playing || !game) {
     return (
-      <BoardLayout exitHref={HUB_HREF} controls={soundButton}>
-        <SetupScreen
-          setup={setup}
-          onChange={setSetup}
+      <BoardLayout exitHref={LIST_HREF} controls={soundButton}>
+        <TeamsScreen
+          set={set}
+          teams={teamsDraft}
+          onChange={setTeamsDraft}
           onStart={startNew}
-          hasSavedGame={!!game && !game.finished && questions.length > 0}
+          hasSavedGame={!!game && !game.finished}
           onResume={() => setPlaying(true)}
         />
       </BoardLayout>
@@ -727,7 +595,7 @@ export default function ZakovatPage() {
 
   if (game.finished) {
     return (
-      <BoardLayout exitHref={HUB_HREF} controls={soundButton}>
+      <BoardLayout exitHref={LIST_HREF} controls={soundButton}>
         <FinalScreen
           teams={teams}
           scores={scores}
@@ -761,8 +629,8 @@ export default function ZakovatPage() {
         type="button"
         onClick={() => setPlaying(false)}
         className={boardButton('secondary', 'min-h-14 min-w-14 px-0 sm:min-h-16 sm:min-w-16')}
-        aria-label="Sozlash"
-        title="Sozlash"
+        aria-label="Jamoalar"
+        title="Jamoalar"
       >
         <Settings2 className="size-7" />
       </button>
@@ -772,7 +640,7 @@ export default function ZakovatPage() {
 
   if (!question) {
     return (
-      <BoardLayout exitHref={HUB_HREF} controls={controls}>
+      <BoardLayout exitHref={LIST_HREF} controls={controls}>
         <div className="flex flex-1 flex-col gap-4">
           <div className="pr-0 lg:pr-80">
             <ScoreStrip teams={teams} scores={scores} />
@@ -801,13 +669,13 @@ export default function ZakovatPage() {
   }
 
   return (
-    <BoardLayout exitHref={HUB_HREF} controls={controls}>
+    <BoardLayout exitHref={LIST_HREF} controls={controls}>
       <QuestionStage
         key={question.id}
         question={question}
         number={(game.current ?? 0) + 1}
         allPlayed={allPlayed}
-        seconds={setup.seconds}
+        seconds={set.seconds}
         muted={muted}
         teams={teams}
         correct={game.results[question.id] ?? []}
@@ -821,4 +689,54 @@ export default function ZakovatPage() {
       />
     </BoardLayout>
   );
+}
+
+export default function ZakovatBoardPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { data: set, isLoading, isError, error, refetch } = useZakovatSet(id);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-[#141B3D]">
+        <Loader2 className="size-12 animate-spin text-white" />
+      </div>
+    );
+  }
+
+  if (isError || !set) {
+    const status = error instanceof ApiError ? error.status : 0;
+    return (
+      <BoardLayout exitHref={LIST_HREF}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+          <h1 className="font-heading text-5xl font-bold">
+            {status === 404
+              ? "To'plam topilmadi"
+              : status === 403
+                ? "Ruxsat yo'q"
+                : "To'plamni yuklab bo'lmadi"}
+          </h1>
+          {status !== 404 && status !== 403 && (
+            <button type="button" onClick={() => refetch()} className={boardButton('primary')}>
+              <RotateCcw className="size-6" /> Qayta urinish
+            </button>
+          )}
+        </div>
+      </BoardLayout>
+    );
+  }
+
+  if (!set.questions.length) {
+    return (
+      <BoardLayout exitHref={LIST_HREF}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+          <h1 className="font-heading text-5xl font-bold">To&apos;plamda hali savol yo&apos;q</h1>
+          <Link href={`/super-teacher/zakovat/${set._id}/edit`} className={boardButton('primary')}>
+            <Pencil className="size-6" /> Tahrirlash
+          </Link>
+        </div>
+      </BoardLayout>
+    );
+  }
+
+  return <ZakovatGame key={set._id} set={set} />;
 }

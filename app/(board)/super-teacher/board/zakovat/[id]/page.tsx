@@ -26,7 +26,7 @@ import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confett
 import { ZakovatWheel } from '@/components/super-teacher/zakovat-wheel';
 import { useZakovatSet } from '@/hooks/use-zakovat';
 import { ApiError } from '@/lib/api-client';
-import { sounds } from '@/lib/class-roster';
+import { playTone, sounds } from '@/lib/class-roster';
 import { cn } from '@/lib/utils';
 import type { ZakovatSet } from '@/types/zakovat';
 
@@ -61,6 +61,27 @@ interface Game {
   // savol id → to'g'ri javob bergan jamoalar
   results: Record<string, string[]>;
 }
+
+// Intellektual o'yin signallari: muhokama boshlanishi, 10 soniya qoldi, gong
+const zkSounds = {
+  start: () => playTone(880, 650, 0.16, 0, 'sine'),
+  warn: () => {
+    playTone(880, 160, 0.14, 0, 'sine');
+    playTone(880, 160, 0.14, 260, 'sine');
+  },
+  gong: () => {
+    playTone(147, 2200, 0.24, 0, 'sine');
+    playTone(294, 1500, 0.09, 0, 'sine');
+    playTone(441, 900, 0.05, 0, 'triangle');
+    playTone(623, 700, 0.03, 20, 'sine');
+  },
+  envelope: () => {
+    playTone(1800, 60, 0.03, 0, 'triangle');
+    playTone(1400, 70, 0.03, 90, 'triangle');
+    playTone(523, 180, 0.12, 500);
+    playTone(784, 320, 0.14, 650);
+  },
+};
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -253,7 +274,18 @@ function QuestionStage({
   const [now, setNow] = useState(0);
   // Avval javob berilgan savolga qaytilsa, javob ochiq turadi
   const [revealed, setRevealed] = useState(correct.length > 0);
+  // Konvert ochilishi — faqat savol birinchi marta ochilganda
+  const [intro, setIntro] = useState(correct.length === 0);
   const lastBeep = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!intro) return;
+    if (!muted) zkSounds.envelope();
+    const t = window.setTimeout(() => setIntro(false), 1900);
+    return () => window.clearTimeout(t);
+    // Faqat ochilganda bir marta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const leftMs = status === 'running' ? Math.max(0, endAt - now) : remainingMs;
   const leftSec = Math.ceil(leftMs / 1000);
@@ -267,7 +299,7 @@ function QuestionStage({
     setEndAt(t + ms);
     lastBeep.current = null;
     setStatus('running');
-    if (!muted) sounds.whoosh();
+    if (!muted) zkSounds.start();
   }, [status, remainingMs, seconds, muted]);
 
   const pause = useCallback(() => {
@@ -293,19 +325,29 @@ function QuestionStage({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setStatus('done');
       setRemainingMs(0);
-      if (!muted) sounds.alarm();
+      if (!muted) zkSounds.gong();
       return;
     }
-    if (leftSec <= 5 && lastBeep.current !== leftSec) {
+    if (leftSec === 10 && seconds > 10 && lastBeep.current !== leftSec) {
       lastBeep.current = leftSec;
-      if (!muted) sounds.beep();
+      if (!muted) zkSounds.warn();
+    } else if (leftSec <= 5 && lastBeep.current !== leftSec) {
+      lastBeep.current = leftSec;
+      if (!muted) sounds.tick();
     }
-  }, [status, leftMs, leftSec, muted]);
+  }, [status, leftMs, leftSec, muted, seconds]);
 
   // Klaviatura: Probel — taymer, Enter — javob / keyingi savol
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest('input,textarea,button')) return;
+      if (intro) {
+        if (e.code === 'Space' || e.key === 'Enter') {
+          e.preventDefault();
+          setIntro(false);
+        }
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         if (status === 'running') pause();
@@ -318,7 +360,30 @@ function QuestionStage({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [status, revealed, start, pause, reveal, onNext]);
+  }, [intro, status, revealed, start, pause, reveal, onNext]);
+
+  if (intro) {
+    return (
+      <button
+        type="button"
+        onClick={() => setIntro(false)}
+        className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-8 text-center"
+        aria-label="Savolni ko'rsatish"
+      >
+        <div className="zk-envelope relative h-[min(30vh,46vw)] w-[min(44vh,68vw)]">
+          <span className="zk-letter absolute inset-x-[7%] top-[8%] bottom-[6%] flex items-center justify-center rounded-lg bg-[#FFFDF5] font-heading text-[min(9vh,13vw)] font-black text-[#141B3D] shadow-lg">
+            {number}
+          </span>
+          <span className="absolute inset-0 rounded-xl bg-linear-to-b from-[#F3E9CF] to-[#D9C9A0] [clip-path:polygon(0_0,50%_58%,100%_0,100%_100%,0_100%)] shadow-[0_20px_50px_rgb(0_0_0/0.5)]" />
+          <span className="zk-flap absolute inset-x-0 top-0 h-[60%] origin-top bg-linear-to-b from-[#FFF8E4] to-[#E6D8B2] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+          <span className="zk-seal absolute top-[46%] left-1/2 flex size-[min(7vh,11vw)] -translate-x-1/2 items-center justify-center rounded-full bg-[#B3122E] ring-4 ring-[#7A0A1E]/60" />
+        </div>
+        <p className="lb-fade-up font-heading text-[clamp(2rem,4.5vw,4rem)] font-bold text-[#FFD45C]" style={{ animationDelay: '300ms' }}>
+          Diqqat, savol!
+        </p>
+      </button>
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -348,6 +413,9 @@ function QuestionStage({
             >
               {status === 'idle' ? seconds : leftSec}
             </span>
+            {status === 'running' && leftSec <= 10 && seconds > 10 && (
+              <p className="font-heading text-2xl font-bold text-[#FFB020]">10 soniya qoldi — javobni yozing!</p>
+            )}
             <div className="h-4 w-full overflow-hidden rounded-full bg-white/10">
               <div
                 className={cn(

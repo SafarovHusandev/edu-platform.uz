@@ -6,12 +6,8 @@ import { boardButton } from '@/components/super-teacher/board-layout';
 import { playTone, sounds } from '@/lib/class-roster';
 import { cn } from '@/lib/utils';
 
-// G'ildirak qo'zg'almaydi, markazdagi strelka aylanadi. Burchak: 0° — tepada, soat yo'nalishida.
+// O'yin stoli: sektorlarda konvertlar yotadi, markazdagi strelka aylanadi. Burchak: 0° — tepada, soat yo'nalishida.
 // Strelka o'ynalgan savolga to'xtasa, soat yo'nalishida keyingi o'ynalmagan savolga suriladi.
-
-const SECTOR_COLORS = ['#1368CE', '#864CBF', '#0AA3A3'];
-const PLAYED_COLOR = '#262D52';
-const LIGHTS = 32;
 
 // O'yin-shou ruhidagi 16 qadamli kuy (A minor arpedjio) va bas
 const MELODY = [440, 523, 659, 523, 587, 698, 880, 698, 659, 784, 988, 784, 659, 523, 494, 523];
@@ -31,12 +27,6 @@ function sectorPath(r0: number, r1: number, a0: number, a1: number) {
   const p2 = polar(r0, a1);
   const p3 = polar(r0, a0);
   return `M${p0.x} ${p0.y} A${r1} ${r1} 0 ${large} 1 ${p1.x} ${p1.y} L${p2.x} ${p2.y} A${r0} ${r0} 0 ${large} 0 ${p3.x} ${p3.y}Z`;
-}
-
-function sectorFill(i: number, n: number) {
-  // Toq sonda oxirgi sektor birinchisi bilan bir xil rangda qolmasin
-  if (n % 2 === 1 && i === n - 1) return SECTOR_COLORS[2];
-  return SECTOR_COLORS[i % 2];
 }
 
 export function ZakovatWheel({
@@ -178,59 +168,124 @@ export function ZakovatWheel({
     return () => window.removeEventListener('keydown', onKey);
   }, [spin, selected, spinning, onOpen]);
 
-  const fontSize = Math.max(7, Math.min(16, 150 / count));
-  const lightPhase = Math.floor(angle / 12);
+  // Konvert o'lchami sektor kengligiga bog'liq (ko'p savolda konvert o'rniga muhr)
+  const ENV_R = 70;
+  const envW = Math.min(34, ((2 * Math.PI * ENV_R) / count) * 0.66);
+  const envH = envW * 0.68;
+  const showEnvelope = envW >= 10;
+  const sealR = showEnvelope ? Math.max(4.2, envW * 0.24) : Math.max(3.6, Math.min(9, 90 / count));
+  const fontSize = sealR * 1.05;
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-5">
       <div className="relative aspect-square w-[min(64vh,92vw)]">
+        {/* Stol ustidagi projektor nuri */}
         <span
           aria-hidden
           className={cn(
-            'absolute inset-[8%] rounded-full bg-[#FFD45C]/25 blur-3xl transition-opacity duration-700',
-            spinning ? 'opacity-100' : 'opacity-40'
+            'absolute inset-[4%] rounded-full bg-[radial-gradient(circle,rgb(255_228_160/0.28),transparent_68%)] blur-2xl transition-opacity duration-700',
+            spinning ? 'opacity-100' : 'opacity-60'
           )}
         />
-        <svg viewBox="-110 -110 220 220" className="relative size-full drop-shadow-[0_12px_32px_rgb(0_0_0/0.5)]">
+        <svg viewBox="-110 -110 220 220" className="relative size-full drop-shadow-[0_18px_40px_rgb(0_0_0/0.65)]">
           <defs>
-            <radialGradient id="zk-rim" cx="50%" cy="40%" r="60%">
-              <stop offset="0%" stopColor="#3B4478" />
-              <stop offset="100%" stopColor="#0E1330" />
+            <radialGradient id="zk-table" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stopColor="#2A2F4F" />
+              <stop offset="70%" stopColor="#141831" />
+              <stop offset="100%" stopColor="#0A0D1F" />
             </radialGradient>
-            <linearGradient id="zk-needle" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#B7791F" />
-              <stop offset="50%" stopColor="#FFE58A" />
-              <stop offset="100%" stopColor="#B7791F" />
+            <linearGradient id="zk-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FFF0B3" />
+              <stop offset="35%" stopColor="#E0A93A" />
+              <stop offset="65%" stopColor="#8A5A12" />
+              <stop offset="100%" stopColor="#F5CB62" />
             </linearGradient>
-            <radialGradient id="zk-hub" cx="40%" cy="35%" r="70%">
+            <linearGradient id="zk-paper" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FFFDF5" />
+              <stop offset="100%" stopColor="#E9DFC4" />
+            </linearGradient>
+            <linearGradient id="zk-paper-on" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#FFF3B0" />
-              <stop offset="55%" stopColor="#F5B82E" />
-              <stop offset="100%" stopColor="#9A5B0B" />
+              <stop offset="100%" stopColor="#F2B53A" />
+            </linearGradient>
+            <linearGradient id="zk-needle" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#6E7491" />
+              <stop offset="50%" stopColor="#F4F6FF" />
+              <stop offset="100%" stopColor="#6E7491" />
+            </linearGradient>
+            <radialGradient id="zk-hub" cx="38%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#FFF3B0" />
+              <stop offset="50%" stopColor="#D9A030" />
+              <stop offset="100%" stopColor="#6B3F06" />
             </radialGradient>
+            <filter id="zk-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.4" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
 
-          {/* Gardish va chiroqlar */}
-          <circle r="108" fill="url(#zk-rim)" stroke="#FFD45C" strokeWidth="1.5" />
-          {Array.from({ length: LIGHTS }, (_, i) => {
-            const p = polar(102, (i * 360) / LIGHTS);
-            const lit = spinning ? (i + lightPhase) % 2 === 0 : i % 2 === 0;
+          {/* Stol gardishi */}
+          <circle r="108" fill="url(#zk-gold)" />
+          <circle r="104.5" fill="#0A0D1F" />
+          <circle r="103" fill="url(#zk-table)" stroke="url(#zk-gold)" strokeWidth="0.6" />
+
+          {/* Sektorlar: navbatma-navbat ikki xil to'q rang, chegaralari oltin chiziq */}
+          {Array.from({ length: count }, (_, i) => (
+            <path
+              key={`s${i}`}
+              d={sectorPath(26, 101, i * w, (i + 1) * w)}
+              fill={selected === i ? 'rgb(255 212 92 / 0.16)' : i % 2 ? 'rgb(255 255 255 / 0.035)' : 'rgb(0 0 0 / 0.18)'}
+              className="transition-[fill] duration-300"
+            />
+          ))}
+          {Array.from({ length: count }, (_, i) => {
+            const p0 = polar(26, i * w);
+            const p1 = polar(103, i * w);
             return (
-              <circle
-                key={i}
-                cx={p.x}
-                cy={p.y}
-                r="2.4"
-                fill={lit ? '#FFE58A' : '#6B5A2A'}
-                style={lit ? { filter: 'drop-shadow(0 0 3px #FFE58A)' } : undefined}
+              <line
+                key={`l${i}`}
+                x1={p0.x}
+                y1={p0.y}
+                x2={p1.x}
+                y2={p1.y}
+                stroke="#C9963A"
+                strokeOpacity="0.55"
+                strokeWidth="0.5"
               />
             );
           })}
+          {/* Gardishdagi sektor raqamlari */}
+          {count <= 36 &&
+            Array.from({ length: count }, (_, i) => {
+              const p = polar(94, i * w + w / 2);
+              return (
+                <text
+                  key={`n${i}`}
+                  x={p.x}
+                  y={p.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize="5"
+                  fontWeight="700"
+                  fill={playedSet.has(i) ? 'rgb(201 150 58 / 0.35)' : '#C9963A'}
+                  className="pointer-events-none font-heading select-none"
+                >
+                  {i + 1}
+                </text>
+              );
+            })}
 
-          {/* Sektorlar */}
+          {/* Konvertlar */}
           {Array.from({ length: count }, (_, i) => {
             const isPlayed = playedSet.has(i);
             const isSelected = selected === i;
-            const label = polar(80, i * w + w / 2);
+            const mid = i * w + w / 2;
+            const r = isSelected ? ENV_R + 4 : ENV_R;
+            const c = polar(r, mid);
+            const seal = polar(r - envH * 0.08, mid);
             return (
               <g
                 key={i}
@@ -242,44 +297,96 @@ export function ZakovatWheel({
                 }}
                 className="cursor-pointer"
               >
-                <path
-                  d={sectorPath(22, 96, i * w, (i + 1) * w)}
-                  fill={isSelected ? '#FFD45C' : isPlayed ? PLAYED_COLOR : sectorFill(i, count)}
-                  stroke="#0E1330"
-                  strokeWidth="1"
-                  className={cn('transition-[fill] duration-300', isSelected && 'animate-pulse')}
-                />
-                <circle
-                  cx={label.x}
-                  cy={label.y}
-                  r={fontSize * 0.85}
-                  fill={isSelected ? '#141B3D' : isPlayed ? 'transparent' : 'rgb(255 255 255 / 0.95)'}
-                  stroke={isPlayed && !isSelected ? 'rgb(255 255 255 / 0.25)' : 'none'}
-                  strokeWidth="0.8"
-                />
-                <text
-                  x={label.x}
-                  y={label.y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={fontSize}
-                  fontWeight="800"
-                  fill={isSelected ? '#FFD45C' : isPlayed ? 'rgb(255 255 255 / 0.35)' : '#141B3D'}
-                  className="pointer-events-none font-heading select-none"
-                >
-                  {i + 1}
-                </text>
+                {/* Bosish maydoni — butun sektor */}
+                <path d={sectorPath(26, 101, i * w, (i + 1) * w)} fill="transparent" />
+                {isPlayed && !isSelected ? (
+                  // Ochilgan konvert stoldan olingan — faqat iz qoladi
+                  showEnvelope ? (
+                    <rect
+                      x={c.x - envW / 2}
+                      y={c.y - envH / 2}
+                      width={envW}
+                      height={envH}
+                      rx="1.2"
+                      transform={`rotate(${mid} ${c.x} ${c.y})`}
+                      fill="none"
+                      stroke="rgb(255 255 255 / 0.14)"
+                      strokeWidth="0.6"
+                      strokeDasharray="1.6 1.4"
+                    />
+                  ) : (
+                    <circle cx={c.x} cy={c.y} r={sealR} fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="0.6" />
+                  )
+                ) : (
+                  <g filter={isSelected ? 'url(#zk-glow)' : undefined} className={cn(isSelected && 'animate-pulse')}>
+                    {showEnvelope && (
+                      <g transform={`rotate(${mid} ${c.x} ${c.y})`}>
+                        <rect
+                          x={c.x - envW / 2}
+                          y={c.y - envH / 2}
+                          width={envW}
+                          height={envH}
+                          rx="1.2"
+                          fill={isSelected ? 'url(#zk-paper-on)' : 'url(#zk-paper)'}
+                          stroke={isSelected ? '#8A5A12' : '#B9A67A'}
+                          strokeWidth="0.5"
+                        />
+                        {/* Qopqoq: tashqi tomondan markazga qaragan uchburchak */}
+                        <path
+                          d={`M${c.x - envW / 2} ${c.y - envH / 2} L${c.x} ${c.y + envH * 0.12} L${c.x + envW / 2} ${c.y - envH / 2}`}
+                          fill="none"
+                          stroke={isSelected ? '#8A5A12' : '#B9A67A'}
+                          strokeWidth="0.6"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d={`M${c.x - envW / 2} ${c.y + envH / 2} L${c.x - envW * 0.1} ${c.y + envH * 0.02} M${c.x + envW / 2} ${c.y + envH / 2} L${c.x + envW * 0.1} ${c.y + envH * 0.02}`}
+                          stroke={isSelected ? '#8A5A12' : '#CDBD95'}
+                          strokeWidth="0.4"
+                        />
+                      </g>
+                    )}
+                    {/* Muhr va savol raqami (har doim to'g'ri o'qiladi) */}
+                    <circle
+                      cx={seal.x}
+                      cy={seal.y}
+                      r={sealR}
+                      fill={isSelected ? '#141B3D' : '#B3122E'}
+                      stroke={isSelected ? '#FFD45C' : '#7A0A1E'}
+                      strokeWidth="0.6"
+                    />
+                    <text
+                      x={seal.x}
+                      y={seal.y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={fontSize}
+                      fontWeight="800"
+                      fill={isSelected ? '#FFD45C' : '#FFF6E0'}
+                      className="pointer-events-none font-heading select-none"
+                    >
+                      {i + 1}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
 
-          {/* Strelka */}
+          {/* Markaz: strelka (volchok) */}
+          <circle r="26" fill="#0A0D1F" stroke="url(#zk-gold)" strokeWidth="1.2" className="pointer-events-none" />
+          <circle r="22" fill="url(#zk-table)" className="pointer-events-none" />
           <g transform={`rotate(${angle})`} className="pointer-events-none">
-            <polygon points="0,-92 -6,-6 0,16 6,-6" fill="url(#zk-needle)" stroke="#7A3E00" strokeWidth="0.8" />
-            <polygon points="0,-92 -3.2,-74 3.2,-74" fill="#D01937" />
+            {/* Soyasi */}
+            <polygon points="2,-86 -3,-4 2,30 7,-4" fill="rgb(0 0 0 / 0.45)" />
+            {/* Orqa qismi (qarshi og'irlik) */}
+            <polygon points="0,30 -4.5,4 4.5,4" fill="#3A3F5E" stroke="#1C2040" strokeWidth="0.6" />
+            {/* Uchi */}
+            <polygon points="0,-90 -4.6,-6 0,4 4.6,-6" fill="url(#zk-needle)" stroke="#2D3252" strokeWidth="0.6" />
+            <polygon points="0,-90 -2.6,-72 2.6,-72" fill="#D01937" />
           </g>
-          <circle r="17" fill="url(#zk-hub)" stroke="#7A3E00" strokeWidth="1" className="pointer-events-none" />
-          <circle r="6" fill="#D01937" stroke="#FFF3B0" strokeWidth="1.2" className="pointer-events-none" />
+          <circle r="11" fill="url(#zk-hub)" stroke="#6B3F06" strokeWidth="0.8" className="pointer-events-none" />
+          <circle r="4" fill="#141B3D" stroke="#FFF3B0" strokeWidth="0.8" className="pointer-events-none" />
         </svg>
       </div>
 

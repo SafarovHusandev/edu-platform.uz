@@ -550,7 +550,55 @@
   animation: none;
 }
 
+/* Zakovat: konvert ochilishi */
+@keyframes zk-envelope-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.85) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes zk-flap-open {
+  to {
+    transform: perspective(600px) rotateX(180deg);
+    opacity: 0.35;
+  }
+}
+@keyframes zk-seal-break {
+  to {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes zk-letter-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-42%);
+  }
+}
+.zk-envelope {
+  animation: zk-envelope-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.zk-flap {
+  animation: zk-flap-open 0.45s ease-in 0.75s forwards;
+}
+.zk-seal {
+  animation: zk-seal-break 0.25s ease-in 0.55s forwards;
+}
+.zk-letter {
+  animation: zk-letter-up 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.15s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .zk-envelope,
+  .zk-flap,
+  .zk-seal,
+  .zk-letter,
   .spin-bulb,
   .spin-tick,
   .spin-win,

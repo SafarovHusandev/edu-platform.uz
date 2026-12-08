@@ -193,6 +193,7 @@ export default function LiveQuizListPage() {
       <PageHeader
         title="Jonli viktorina"
         description="O'quvchilar telefondan PIN bilan qo'shiladi — akkaunt shart emas"
+        backHref={'/super-teacher'}
         breadcrumbs={[{ label: 'Super-ustoz', href: '/super-teacher' }, { label: 'Jonli viktorina' }]}
         className="mb-0"
         actions={

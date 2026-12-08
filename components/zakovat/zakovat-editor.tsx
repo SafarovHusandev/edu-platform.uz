@@ -156,6 +156,7 @@ export function ZakovatEditor({ set }: { set?: ZakovatSet }) {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-24">
       <PageHeader
         title={set ? "To'plamni tahrirlash" : "Yangi to'plam"}
+        backHref={'/super-teacher/zakovat'}
         breadcrumbs={[
           { label: 'Super-ustoz', href: '/super-teacher' },
           { label: 'Zakovat', href: '/super-teacher/zakovat' },

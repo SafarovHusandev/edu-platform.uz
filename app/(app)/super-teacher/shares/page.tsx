@@ -10,6 +10,7 @@ export default function BoardSharesPage() {
       <PageHeader
         title="Ulashilgan materiallar"
         description="Darslar, Zakovat to'plamlari va viktorinalarni o'qituvchilar bilan almashing"
+        backHref={'/super-teacher'}
         breadcrumbs={[{ label: 'Super-ustoz', href: '/super-teacher' }, { label: 'Ulashilganlar' }]}
         className="mb-0"
       />

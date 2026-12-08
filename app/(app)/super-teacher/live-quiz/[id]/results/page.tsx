@@ -35,6 +35,7 @@ export default function LiveQuizSessionsPage({ params }: { params: Promise<{ id:
       <PageHeader
         title="O'tkazilgan o'yinlar"
         description={quiz.data?.title}
+        backHref={'/super-teacher/live-quiz'}
         breadcrumbs={[
           { label: 'Super-ustoz', href: '/super-teacher' },
           { label: 'Jonli viktorina', href: '/super-teacher/live-quiz' },

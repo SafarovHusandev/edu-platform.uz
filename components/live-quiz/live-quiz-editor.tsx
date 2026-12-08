@@ -247,6 +247,7 @@ export function LiveQuizEditor({ quiz, imported }: { quiz?: LiveQuiz; imported?:
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-24">
       <PageHeader
         title={quiz ? 'Viktorinani tahrirlash' : 'Yangi viktorina'}
+        backHref={'/super-teacher/live-quiz'}
         breadcrumbs={[
           { label: 'Super-ustoz', href: '/super-teacher' },
           { label: 'Jonli viktorina', href: '/super-teacher/live-quiz' },

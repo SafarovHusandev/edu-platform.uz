@@ -375,6 +375,7 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-24">
       <PageHeader
         title={lesson ? 'Darsni tahrirlash' : 'Yangi dars'}
+        backHref={'/super-teacher/lessons'}
         breadcrumbs={[
           { label: 'Super-ustoz', href: '/super-teacher' },
           { label: 'Interaktiv dars', href: '/super-teacher/lessons' },

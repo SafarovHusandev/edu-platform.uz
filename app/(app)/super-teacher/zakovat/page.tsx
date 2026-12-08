@@ -152,6 +152,7 @@ export default function ZakovatListPage() {
       <PageHeader
         title="Zakovat"
         description="Jamoalar bahsi: g'ildirak savolni tanlaydi, jamoalar vaqt ichida javob beradi"
+        backHref={'/super-teacher'}
         breadcrumbs={[{ label: 'Super-ustoz', href: '/super-teacher' }, { label: 'Zakovat' }]}
         className="mb-0"
         actions={

@@ -165,6 +165,7 @@ export default function LiveSessionResultPage({
       <PageHeader
         title={session.quizTitle}
         description={`${formatDateTime(session.startedAt)}${duration ? ` · ${duration}` : ''} · ${players.length} ishtirokchi`}
+        backHref={session.quizId ? `/super-teacher/live-quiz/${session.quizId}/results` : '/super-teacher/live-quiz'}
         breadcrumbs={[
           { label: 'Super-ustoz', href: '/super-teacher' },
           { label: 'Jonli viktorina', href: '/super-teacher/live-quiz' },

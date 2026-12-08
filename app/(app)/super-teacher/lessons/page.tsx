@@ -161,6 +161,7 @@ export default function BoardLessonListPage() {
       <PageHeader
         title="Interaktiv dars"
         description="Mavzuni doskada rangli slaydlar bilan tushuntiring, keyin mashq bilan mustahkamlang"
+        backHref={'/super-teacher'}
         breadcrumbs={[{ label: 'Super-ustoz', href: '/super-teacher' }, { label: 'Interaktiv dars' }]}
         className="mb-0"
         actions={

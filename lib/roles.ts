@@ -46,7 +46,7 @@ export const ROLE_HOME: Record<Role, string> = {
 // Menyu bandi yonidagi son belgisi qaysi ma'lumotdan olinadi
 // (components/layout/use-nav-badges.ts'da hisoblanadi).
 export type NavBadgeKey =
-  'notifications' | 'incomingShares' | 'pendingReviews' | 'pendingUsers' | 'pendingRedemptions';
+  'notifications' | 'incomingShares' | 'boardShares' | 'pendingReviews' | 'pendingUsers' | 'pendingRedemptions';
 
 export interface NavItem {
   label: string;
@@ -141,7 +141,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
         { label: 'Baholash', href: '/teacher/grading', icon: PenLine, badge: 'pendingReviews' },
         { label: 'Kitoblarim', href: '/teacher/books', icon: BookOpen },
         // Interaktiv doska asboblari (jonli viktorina va boshqalar)
-        { label: 'Super-ustoz', href: '/super-teacher', icon: Sparkles },
+        { label: 'Super-ustoz', href: '/super-teacher', icon: Sparkles, badge: 'boardShares' },
       ],
     },
     {

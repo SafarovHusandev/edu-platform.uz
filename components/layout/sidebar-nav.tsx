@@ -45,13 +45,17 @@ function DiamondBalanceCard() {
   );
 }
 
-function CountBadge({ value, tone }: { value: number; tone: 'danger' | 'gold' }) {
+function CountBadge({ value, tone }: { value: number; tone: 'danger' | 'gold' | 'primary' }) {
   if (value <= 0) return null;
   return (
     <span
       className={cn(
         'min-w-6 rounded-full px-2 py-px text-center text-xs font-bold tabular-nums',
-        tone === 'gold' ? 'bg-gold text-admin' : 'bg-destructive text-white'
+        tone === 'gold'
+          ? 'bg-gold text-admin'
+          : tone === 'primary'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-destructive text-white'
       )}
     >
       {value > 99 ? '99+' : value}
@@ -127,7 +131,13 @@ export function SidebarNav({
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   <CountBadge
                     value={count}
-                    tone={isAdmin && item.badge === 'pendingUsers' ? 'gold' : 'danger'}
+                    tone={
+                      isAdmin && item.badge === 'pendingUsers'
+                        ? 'gold'
+                        : item.badge === 'boardShares'
+                          ? 'primary'
+                          : 'danger'
+                    }
                   />
                 </Link>
               );

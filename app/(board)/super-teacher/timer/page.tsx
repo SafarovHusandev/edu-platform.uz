@@ -164,7 +164,7 @@ export default function TimerPage() {
           <span
             className={cn(
               'font-heading font-bold tabular-nums leading-none',
-              'text-[min(20vw,35vh)]',
+              'text-[min(14vw,26vh)]',
               warning && 'text-[#FFB020]'
             )}
             role="timer"

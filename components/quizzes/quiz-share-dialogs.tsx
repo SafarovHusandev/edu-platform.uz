@@ -1,21 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, CheckCircle2, Clock, Inbox, Loader2, Search, Send, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Inbox, Loader2, X, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   Select,
   SelectContent,
@@ -31,13 +21,11 @@ import {
   useRejectQuizShare,
   useShareQuiz,
 } from '@/hooks/use-quizzes';
-import { useTeachersSearch, type TeacherOption } from '@/hooks/use-users';
-import { resolveAssetUrl } from '@/lib/config';
-import { initials } from '@/lib/format';
+import { ShareToTeacherDialog } from '@/components/teachers/share-to-teacher-dialog';
 import { cn } from '@/lib/utils';
 import type { Quiz, QuizShare, QuizShareStatus } from '@/types';
 
-const STATUS_META: Record<
+export const SHARE_STATUS_META: Record<
   QuizShareStatus,
   { label: string; className: string; icon: typeof Clock }
 > = {
@@ -77,132 +65,31 @@ interface ShareQuizDialogProps {
 // nusxasi yaratiladi, asl test esa o'zgarmaydi.
 export function ShareQuizDialog({ quiz, onOpenChange }: ShareQuizDialogProps) {
   const shareQuiz = useShareQuiz();
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selected, setSelected] = useState<TeacherOption | null>(null);
-  const teachers = useTeachersSearch(debouncedSearch, !!quiz);
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(search.trim()), 300);
-    return () => clearTimeout(timeout);
-  }, [search]);
-
-  function handleOpenChange(open: boolean) {
-    if (!open) {
-      setSearch('');
-      setDebouncedSearch('');
-      setSelected(null);
-    }
-    onOpenChange(open);
-  }
-
-  function handleShare() {
-    if (!quiz || !selected) return;
-    shareQuiz.mutate(
-      { quizId: quiz._id, toTeacherPhone: selected.phone },
-      { onSuccess: () => handleOpenChange(false) }
-    );
-  }
-
-  const list = teachers.data ?? [];
-
   return (
-    <Dialog open={!!quiz} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Testni ulashish</DialogTitle>
-          <DialogDescription>
-            &quot;{quiz?.title}&quot; testining nusxasi o&apos;qituvchiga yuboriladi. U qabul qilsa,
-            test uning testlari ro&apos;yxatida paydo bo&apos;ladi — sizning testingiz
-            o&apos;zgarmaydi.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="O'qituvchi ismi yoki telefon raqami..."
-              className="pl-9"
-              aria-label="O'qituvchini qidirish"
-              autoFocus
-            />
-            {teachers.isFetching && (
-              <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-            )}
-          </div>
-
-          <div
-            role="listbox"
-            aria-label="O'qituvchilar"
-            className="max-h-64 overflow-y-auto rounded-lg border border-border/70"
-          >
-            {teachers.isLoading ? (
-              <p className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> Yuklanmoqda...
-              </p>
-            ) : teachers.isError ? (
-              <p className="p-4 text-center text-sm text-destructive">
-                O&apos;qituvchilarni yuklab bo&apos;lmadi
-              </p>
-            ) : list.length === 0 ? (
-              <p className="p-4 text-center text-sm text-muted-foreground">
-                {debouncedSearch ? 'Hech kim topilmadi' : "O'qituvchilar topilmadi"}
-              </p>
-            ) : (
-              list.map((teacher) => {
-                const isSelected = selected?._id === teacher._id;
-                return (
-                  <button
-                    key={teacher._id}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => setSelected(teacher)}
-                    className={cn(
-                      'flex w-full items-center gap-3 border-b border-border/50 px-3 py-2.5 text-left transition-colors last:border-0',
-                      isSelected ? 'bg-primary/10' : 'hover:bg-muted/60'
-                    )}
-                  >
-                    <Avatar size="sm">
-                      <AvatarImage src={resolveAssetUrl(teacher.avatar)} alt={teacher.name} />
-                      <AvatarFallback>{initials(teacher.name)}</AvatarFallback>
-                    </Avatar>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{teacher.name}</span>
-                      <span className="block text-xs text-muted-foreground">+{teacher.phone}</span>
-                    </span>
-                    {isSelected && <Check className="size-4 shrink-0 text-primary" />}
-                  </button>
-                );
-              })
-            )}
-          </div>
-          {!debouncedSearch && list.length >= 20 && (
-            <p className="text-xs text-muted-foreground">
-              Ko&apos;pi bilan 20 ta ko&apos;rsatiladi — kerakli o&apos;qituvchini qidiring.
-            </p>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button onClick={handleShare} disabled={!selected || shareQuiz.isPending}>
-            {shareQuiz.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Send className="size-4" />
-            )}
-            {selected ? `${selected.name}ga ulashish` : 'Ulashish'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ShareToTeacherDialog
+      open={!!quiz}
+      onOpenChange={onOpenChange}
+      title="Testni ulashish"
+      description={
+        <>
+          &quot;{quiz?.title}&quot; testining nusxasi o&apos;qituvchiga yuboriladi. U qabul qilsa,
+          test uning testlari ro&apos;yxatida paydo bo&apos;ladi — sizning testingiz
+          o&apos;zgarmaydi.
+        </>
+      }
+      pending={shareQuiz.isPending}
+      onShare={(teacher) => {
+        if (!quiz) return;
+        shareQuiz.mutate(
+          { quizId: quiz._id, toTeacherPhone: teacher.phone },
+          { onSuccess: () => onOpenChange(false) }
+        );
+      }}
+    />
   );
 }
 
-function shareDateTime(value?: string) {
+export function shareDateTime(value?: string) {
   if (!value) return null;
   const d = new Date(value);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -308,7 +195,7 @@ export function QuizSharesPanel() {
       ) : (
         <div className="flex flex-col gap-3">
           {data.map((share) => {
-            const meta = STATUS_META[share.status];
+            const meta = SHARE_STATUS_META[share.status];
             const StatusIcon = meta.icon;
             const accepting = acceptShare.isPending && acceptShare.variables === share._id;
             const rejecting = rejectShare.isPending && rejectShare.variables === share._id;

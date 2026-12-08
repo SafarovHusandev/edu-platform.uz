@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { LessonBackdrop } from '@/components/board-lesson/slide-view';
 import { useBoardLessons, useDeleteBoardLesson, useDuplicateBoardLesson } from '@/hooks/use-board-lessons';
+import { ShareBoardItemButton } from '@/components/super-teacher/board-shares';
 import { useAuthStore } from '@/store/auth-store';
 import { lessonTheme } from '@/lib/board-lesson';
 import { toServerUrl } from '@/lib/live-quiz';
@@ -104,6 +105,7 @@ function LessonCard({
           >
             <Copy className="size-4" />
           </Button>
+          <ShareBoardItemButton kind="board-lesson" item={lesson} />
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="O'chirish" />}>
               <Trash2 className="size-4" />

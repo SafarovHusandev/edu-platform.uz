@@ -42,6 +42,7 @@ import {
   useLiveQuizzes,
   useStartLiveSession,
 } from '@/hooks/use-live-quizzes';
+import { ShareBoardItemButton } from '@/components/super-teacher/board-shares';
 import { useAuthStore } from '@/store/auth-store';
 import { toServerUrl } from '@/lib/live-quiz';
 import { formatDate } from '@/lib/format';
@@ -127,6 +128,7 @@ function LiveQuizCard({
           >
             <BarChart3 /> Natijalar
           </Button>
+          <ShareBoardItemButton kind="live-quiz" item={quiz} />
           <AlertDialog>
             <AlertDialogTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label="O'chirish" />}

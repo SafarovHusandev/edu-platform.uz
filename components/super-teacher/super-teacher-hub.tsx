@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
+import { BoardSharesLink } from '@/components/super-teacher/board-shares';
 import { SUPER_TEACHER_MODULES, type SuperTeacherModule } from '@/components/super-teacher/modules';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +42,7 @@ export function SuperTeacherHub() {
         title="Super-ustoz"
         description="Interaktiv doskada dars o'tish uchun asboblar"
         className="mb-0"
+        actions={<BoardSharesLink />}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         {SUPER_TEACHER_MODULES.map((module) => {

@@ -25,6 +25,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useDeleteZakovatSet, useDuplicateZakovatSet, useZakovatSets } from '@/hooks/use-zakovat';
+import { ShareBoardItemButton } from '@/components/super-teacher/board-shares';
 import { useAuthStore } from '@/store/auth-store';
 import { formatDate } from '@/lib/format';
 import type { ZakovatSetSummary } from '@/types/zakovat';
@@ -94,6 +95,7 @@ function SetCard({
           >
             <Copy className="size-4" />
           </Button>
+          <ShareBoardItemButton kind="zakovat" item={set} />
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="O'chirish" />}>
               <Trash2 className="size-4" />

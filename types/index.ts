@@ -327,7 +327,12 @@ export interface PaymentRecord {
   paymentTime?: string | null
   createdAt: string
   // Faqat GET /payment (admin) javobida keladi
-  user?: { name: string; phone: string }
+  user?: {
+    name: string
+    phone: string
+    role?: string
+    grade?: { number: number | null; letter: string | null } | null
+  }
 }
 
 export interface Reward {

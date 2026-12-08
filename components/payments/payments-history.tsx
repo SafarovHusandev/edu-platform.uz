@@ -53,6 +53,26 @@ const STATUS_FILTERS: { value: PaymentStatus; label: string }[] = [
   { value: 'expired', label: "Muddati o'tgan" },
 ];
 
+// Admin jadvali uchun: o'quvchi bo'lsa "7-A", aks holda rol yoki "—"
+function userGrade(payment: PaymentRecord) {
+  const grade = payment.user?.grade;
+  if (grade?.number) {
+    return (
+      <span className="font-semibold">
+        {grade.letter ? `${grade.number}-${grade.letter}` : `${grade.number}-sinf`}
+      </span>
+    );
+  }
+  const role = payment.user?.role;
+  const label =
+    role === 'teacher'
+      ? "O'qituvchi"
+      : role === 'admin' || role === 'superadmin'
+        ? 'Admin'
+        : '—';
+  return <span className="text-muted-foreground">{label}</span>;
+}
+
 function paymentTitle(payment: PaymentRecord) {
   if (payment.purpose === 'premium' && payment.plan)
     return `Premium · ${planKeyToLabel(payment.plan)}`;
@@ -262,6 +282,7 @@ export function PaymentsHistory({
               <thead>
                 <tr className="bg-muted/50 text-left text-[13px] text-muted-foreground">
                   {showUser && <th className="px-5 py-3.5 font-semibold">To&apos;lovchi</th>}
+                  {showUser && <th className="px-3 py-3.5 font-semibold">Sinf</th>}
                   <th className={cn('py-3.5 font-semibold', showUser ? 'px-3' : 'px-5')}>Maqsad</th>
                   <th className="px-3 py-3.5 font-semibold">Usul</th>
                   <th className="px-3 py-3.5 font-semibold">Sana</th>
@@ -287,6 +308,9 @@ export function PaymentsHistory({
                             </div>
                           )}
                         </td>
+                      )}
+                      {showUser && (
+                        <td className="px-3 py-3 whitespace-nowrap">{userGrade(payment)}</td>
                       )}
                       <td className={cn('py-3 font-semibold', showUser ? 'px-3' : 'px-5')}>
                         {paymentTitle(payment)}

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import Link from 'next/link';
 import { Crown, Presentation, Sparkles, Star, TrendingUp, Trophy } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -28,6 +29,33 @@ const isPremium = (user: User) => user.tarif === 'premium';
 
 function gradeLabel(user: User) {
   return user.grade?.number ? `${user.grade.number}-${user.grade.letter ?? ''}` : null;
+}
+
+// Superadmin uchun qator/podium foydalanuvchining admin sahifasiga olib boradi
+function AdminUserLink({
+  userId,
+  className,
+  style,
+  children,
+}: {
+  userId: string;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const isSuperadmin = useAuthStore((s) => s.user?.role === 'superadmin');
+  if (!isSuperadmin) {
+    return (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Link href={`/admin/users/${userId}`} className={cn(className, 'cursor-pointer')} style={style}>
+      {children}
+    </Link>
+  );
 }
 
 function delay(ms: number): CSSProperties {
@@ -274,7 +302,11 @@ function Podium({ entries }: { entries: RankedUser[] }) {
           const first = index === 0;
           const rank = entry.rank ?? index + 1;
           return (
-            <div key={entry._id} className="flex min-w-0 flex-col items-center text-center">
+            <AdminUserLink
+              key={entry._id}
+              userId={entry._id}
+              className="flex min-w-0 flex-col items-center text-center"
+            >
               <div
                 ref={first ? championRef : undefined}
                 className="lb-pop relative"
@@ -391,7 +423,7 @@ function Podium({ entries }: { entries: RankedUser[] }) {
                   </span>
                 </div>
               </div>
-            </div>
+            </AdminUserLink>
           );
         })}
       </div>
@@ -472,7 +504,8 @@ function StudentRow({
   // Tashqi blok — kirish animatsiyasi, ichki — hover (animatsiya transform'ni band qiladi)
   return (
     <div className="lb-fade-up" style={delay(startMs)}>
-      <div
+      <AdminUserLink
+        userId={entry._id}
         className={cn(
           'group flex items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:px-4',
           isMe
@@ -517,7 +550,7 @@ function StudentRow({
           <DiamondIcon className="size-4 transition-transform duration-300 group-hover:rotate-12" />
           <Diamonds value={entry.diamonds ?? 0} delayMs={startMs} />
         </span>
-      </div>
+      </AdminUserLink>
     </div>
   );
 }
@@ -665,7 +698,8 @@ function TeacherRow({
   index: number;
 }) {
   return (
-    <div
+    <AdminUserLink
+      userId={teacher._id}
       className={cn(
         'lb-fade-up group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-muted px-4 py-3.5 transition-colors last:border-0 hover:bg-muted/50 sm:px-5',
         isMe && 'bg-primary-soft shadow-[inset_3px_0_0_var(--primary)]'
@@ -703,7 +737,7 @@ function TeacherRow({
       <span className="flex w-16 items-center justify-end gap-1 font-bold">
         <Star className="size-4 fill-gold text-gold" /> {teacher.avgRating.toFixed(1)}
       </span>
-    </div>
+    </AdminUserLink>
   );
 }
 

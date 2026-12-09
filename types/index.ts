@@ -190,6 +190,8 @@ export interface Quiz {
   isActive?: boolean
   // Ko'chirishga qarshi nazorat — eski testlarda bo'lmasligi mumkin (standart: yoqilgan, 3)
   antiCheat?: QuizAntiCheat
+  // Har bir o'quvchiga testdagi savollardan shuncha tasodifiy savol tushadi; null — hammasi
+  questionsPerAttempt?: number | null
   questions?: Question[]
   questionsCount?: number
   // GET /quizzes — faqat login qilgan student uchun
@@ -253,6 +255,8 @@ export interface Attempt {
   quiz: string | Quiz
   student: string | User
   answers: EvaluatedAnswer[]
+  // Shu urinishga tasodifiy tanlangan savollar; bo'lmasa — testdagi barcha savollar
+  questions?: string[]
   totalPoints?: number
   earnedPoints?: number
   scorePercent?: number

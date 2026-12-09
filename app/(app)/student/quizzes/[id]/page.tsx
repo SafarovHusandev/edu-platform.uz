@@ -509,7 +509,12 @@ export default function TakeQuizPage({ params }: PageProps) {
 
     // Savollar va variantlar o'quvchiga aralashtirib beriladi (ko'chirmaslik uchun).
     // Javob baribir asl variant indeksi bilan saqlanadi — backend o'zgarmaydi.
-    const ordered = seededShuffle(questions, effectiveAttempt._id);
+    // Test "har o'quvchiga N ta tasodifiy savol" bo'lsa — faqat shu urinishga tushganlari
+    const picked = effectiveAttempt.questions;
+    const attemptQuestions = picked?.length
+      ? questions.filter((q) => picked.includes(q._id))
+      : questions;
+    const ordered = seededShuffle(attemptQuestions, effectiveAttempt._id);
     const answeredCount = ordered.filter((q) => isAnswered(q._id)).length;
     const unansweredCount = ordered.length - answeredCount;
     const safeIndex = Math.min(currentIndex, ordered.length - 1);
@@ -881,7 +886,10 @@ export default function TakeQuizPage({ params }: PageProps) {
   // --- Boshlash ekrani ---
   const maxReward = Math.round(QUIZ_MAX_REWARD * (isPremium ? PREMIUM_DIAMOND_MULTIPLIER : 1));
   const fullTimeLimit = myTargetGrade?.timeLimit ?? quiz.timeLimit;
-  const questionCount = questions.length || quiz.questionsCount || 0;
+  const poolCount = questions.length || quiz.questionsCount || 0;
+  const questionCount = quiz.questionsPerAttempt
+    ? Math.min(quiz.questionsPerAttempt, poolCount)
+    : poolCount;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">

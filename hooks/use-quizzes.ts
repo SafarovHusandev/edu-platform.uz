@@ -137,6 +137,8 @@ export interface QuizPayload {
   targetGrades: TargetGradeInput[];
   isActive?: boolean;
   antiCheat?: QuizAntiCheat;
+  // Har bir o'quvchiga tasodifiy tushadigan savollar soni; null — hammasi
+  questionsPerAttempt?: number | null;
 }
 
 export function useCreateQuiz() {

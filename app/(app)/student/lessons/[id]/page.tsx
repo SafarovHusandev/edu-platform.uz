@@ -12,6 +12,7 @@ import { useLesson, useCompleteLesson, useCourseLessons } from '@/hooks/use-less
 import { useMyEnrollments } from '@/hooks/use-enrollment';
 import { useQuizzes } from '@/hooks/use-quizzes';
 import { resolveAssetUrl } from '@/lib/config';
+import { studentQuestionCount } from '@/lib/quiz-rules';
 import {
   LessonMainVideo,
   LessonVideo,
@@ -172,8 +173,8 @@ export default function LessonViewerPage({ params }: PageProps) {
                     <span className="block truncate font-semibold">Dars testi</span>
                     <span className="block text-[13px] text-muted-foreground">
                       {[
-                        lessonQuiz.questionsCount != null
-                          ? `${lessonQuiz.questionsCount} savol`
+                        studentQuestionCount(lessonQuiz) != null
+                          ? `${studentQuestionCount(lessonQuiz)} savol`
                           : null,
                         lessonQuiz.timeLimit ? `${lessonQuiz.timeLimit} daq` : null,
                         '+olmos',

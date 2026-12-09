@@ -45,7 +45,7 @@ import {
   VIOLATION_KIND_LABELS,
 } from '@/hooks/use-quiz-proctoring';
 import { useAuthStore } from '@/store/auth-store';
-import { getAntiCheat } from '@/lib/quiz-rules';
+import { getAntiCheat, studentQuestionCount } from '@/lib/quiz-rules';
 import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { formatDuration, formatTashkentDateTime } from '@/lib/format';
@@ -886,10 +886,8 @@ export default function TakeQuizPage({ params }: PageProps) {
   // --- Boshlash ekrani ---
   const maxReward = Math.round(QUIZ_MAX_REWARD * (isPremium ? PREMIUM_DIAMOND_MULTIPLIER : 1));
   const fullTimeLimit = myTargetGrade?.timeLimit ?? quiz.timeLimit;
-  const poolCount = questions.length || quiz.questionsCount || 0;
-  const questionCount = quiz.questionsPerAttempt
-    ? Math.min(quiz.questionsPerAttempt, poolCount)
-    : poolCount;
+  const questionCount =
+    studentQuestionCount({ ...quiz, questions: questions.length ? questions : undefined }) ?? 0;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">

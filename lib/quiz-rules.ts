@@ -32,3 +32,15 @@ export function getAntiCheat(quiz: { antiCheat?: { enabled?: boolean; maxViolati
     maxViolations: quiz.antiCheat?.maxViolations ?? DEFAULT_ANTI_CHEAT.maxViolations,
   };
 }
+
+// O'quvchiga bitta urinishda tushadigan savollar soni: test "har o'quvchiga N ta
+// tasodifiy savol" bo'lsa N (savollar undan kam bo'lsa — hammasi), aks holda barcha savollar
+export function studentQuestionCount(quiz: {
+  questionsCount?: number | null;
+  questions?: unknown[] | null;
+  questionsPerAttempt?: number | null;
+}): number | undefined {
+  const pool = quiz.questionsCount ?? quiz.questions?.length;
+  if (pool == null) return undefined;
+  return quiz.questionsPerAttempt ? Math.min(quiz.questionsPerAttempt, pool) : pool;
+}

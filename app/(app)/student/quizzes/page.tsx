@@ -12,7 +12,7 @@ import { SkeletonList } from '@/components/ui/skeleton';
 import { StatusPill, type StatusPillTone } from '@/components/dashboard/dashboard-ui';
 import { StartQuizDialog } from '@/components/quizzes/start-quiz-dialog';
 import { requestQuizFullscreen } from '@/hooks/use-quiz-proctoring';
-import { getAntiCheat } from '@/lib/quiz-rules';
+import { getAntiCheat, studentQuestionCount } from '@/lib/quiz-rules';
 import { FilterPills } from '@/components/ui/filter-pills';
 import {
   useMyAttemptsMany,
@@ -225,7 +225,7 @@ function QuizAction({
 }
 
 function questionsAndTime(quiz: Quiz, timeLimit: number | null | undefined) {
-  const count = quiz.questionsCount ?? quiz.questions?.length;
+  const count = studentQuestionCount(quiz);
   return [count != null ? `${count} savol` : null, timeLimit ? `${timeLimit} daq` : null]
     .filter(Boolean)
     .join(' · ');
@@ -423,7 +423,7 @@ export default function StudentQuizzesPage() {
           open
           onOpenChange={(open) => !open && !startAttempt.isPending && setToStart(null)}
           title={toStart.quiz.title}
-          questionCount={toStart.quiz.questionsCount ?? toStart.quiz.questions?.length}
+          questionCount={studentQuestionCount(toStart.quiz)}
           timeLimit={toStart.state.timeLimit}
           attemptsLeft={toStart.state.remaining}
           maxAttempts={toStart.state.max}

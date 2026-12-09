@@ -22,6 +22,7 @@ import { useStudentStats } from '@/hooks/use-stats';
 import { useQuizzes } from '@/hooks/use-quizzes';
 import { formatNumber, formatTimeLeft } from '@/lib/format';
 import type { Quiz, User } from '@/types';
+import { studentQuestionCount } from '@/lib/quiz-rules';
 
 // Hozir ochiq bo'lgan testlar — eng tez tugaydigani birinchi. GET /quizzes student
 // uchun backend'da o'z sinfi bo'yicha filtrlangan; targetGrades faqat sinfga xos
@@ -142,8 +143,8 @@ export default function StudentDashboardPage() {
                 <p className="text-lg font-bold wrap-break-word">{activeQuiz.quiz.title}</p>
                 <p className="text-sm text-muted-foreground">
                   {[
-                    activeQuiz.quiz.questionsCount != null
-                      ? `${activeQuiz.quiz.questionsCount} savol`
+                    studentQuestionCount(activeQuiz.quiz) != null
+                      ? `${studentQuestionCount(activeQuiz.quiz)} savol`
                       : null,
                     (activeQuiz.tg?.effectiveTimeLimit ??
                     activeQuiz.tg?.timeLimit ??

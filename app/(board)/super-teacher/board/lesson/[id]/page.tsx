@@ -2,6 +2,8 @@
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,13 +15,14 @@ import {
   RotateCcw,
   Star,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import { BoardLayout, boardButton } from '@/components/super-teacher/board-layout';
 import { useBoardSound } from '@/components/super-teacher/sound-toggle';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { LessonBackdrop, SlideView } from '@/components/board-lesson/slide-view';
 import { ExerciseView, StarRow, type ExerciseOutcome } from '@/components/board-lesson/exercise-view';
-import { useBoardLesson } from '@/hooks/use-board-lessons';
+import { useBoardLesson, useStartSlideLive } from '@/hooks/use-board-lessons';
 import { ApiError } from '@/lib/api-client';
 import { lessonTheme } from '@/lib/board-lesson';
 import { sounds } from '@/lib/class-roster';
@@ -50,15 +53,19 @@ function useSwipe(onLeft: () => void, onRight: () => void) {
   };
 }
 
-function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
+function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSlide: number | null }) {
+  const router = useRouter();
+  const startLive = useStartSlideLive();
   const { muted, button: soundButton } = useBoardSound();
   const confetti = useRef<ConfettiHandle>(null);
   const slides = lesson.slides;
   const exercises = lesson.exercises;
   const theme = lessonTheme(lesson.theme);
 
-  const [phase, setPhase] = useState<Phase>('cover');
-  const [slideIndex, setSlideIndex] = useState(0);
+  // Jonli testdan qaytganda (?slide=N) — o'sha slayddan davom etadi
+  const resume = initialSlide !== null && initialSlide < slides.length ? initialSlide : null;
+  const [phase, setPhase] = useState<Phase>(resume !== null ? 'slides' : 'cover');
+  const [slideIndex, setSlideIndex] = useState(resume ?? 0);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [exIndex, setExIndex] = useState(0);
   const [outcomes, setOutcomes] = useState<(ExerciseOutcome | null)[]>([]);
@@ -75,6 +82,23 @@ function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
     },
     [slides.length]
   );
+
+  // Slayddagi "Jonli test": o'yin yaratiladi, o'qituvchi PIN ekraniga o'tadi
+  const startSlideLive = () => {
+    const slide = slides[slideIndex];
+    if (!slide?._id || startLive.isPending) return;
+    startLive.mutate(
+      { lessonId: lesson._id, slideId: slide._id },
+      {
+        onSuccess: ({ pin }) => {
+          const back = `/super-teacher/board/lesson/${lesson._id}?slide=${slideIndex}`;
+          router.push(`/super-teacher/board/live/${pin}?back=${encodeURIComponent(back)}`);
+        },
+        onError: (error) =>
+          toast.error(error instanceof ApiError && error.message ? error.message : "Jonli testni boshlab bo'lmadi"),
+      }
+    );
+  };
 
   const startPractice = useCallback(() => {
     setOutcomes(exercises.map(() => null));
@@ -195,7 +219,20 @@ function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
       {phase === 'slides' && slides[slideIndex] && (
         <div className="flex flex-1 flex-col gap-6" {...swipe}>
           <div className="flex items-center gap-3 pr-0 text-lg text-white/75 lg:pr-80">
-            <span className="truncate font-semibold">{lesson.title}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{lesson.title}</span>
+            {!!slides[slideIndex].quiz?.length && (
+              <button
+                type="button"
+                onClick={startSlideLive}
+                disabled={startLive.isPending}
+                className={boardButton('success', 'min-h-14 shrink-0 px-5 text-lg sm:px-6')}
+                title="O'quvchilar telefonida shu slayd bo'yicha tezkor viktorina"
+              >
+                {startLive.isPending ? <Loader2 className="size-6 animate-spin" /> : <Zap className="size-6" />}
+                Jonli test
+                <span className="rounded-full bg-white/20 px-2 py-0.5 text-sm">{slides[slideIndex].quiz!.length}</span>
+              </button>
+            )}
           </div>
           <div
             key={slideIndex}
@@ -430,8 +467,16 @@ function FinishScreen({
   );
 }
 
-export default function BoardLessonPage({ params }: { params: Promise<{ id: string }> }) {
+export default function BoardLessonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ slide?: string }>;
+}) {
   const { id } = use(params);
+  const slideParam = Number(use(searchParams).slide);
+  const initialSlide = Number.isInteger(slideParam) && slideParam >= 0 ? slideParam : null;
   const { data: lesson, isLoading, isError, error, refetch } = useBoardLesson(id);
 
   if (isLoading) {
@@ -473,5 +518,5 @@ export default function BoardLessonPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  return <LessonPlayer key={lesson._id} lesson={lesson} />;
+  return <LessonPlayer key={lesson._id} lesson={lesson} initialSlide={initialSlide} />;
 }

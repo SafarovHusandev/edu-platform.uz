@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextField } from '@/components/live-quiz/rich-text-field';
 import { LessonIcon } from '@/components/board-lesson/slide-view';
+import { SlideQuizEditor } from '@/components/board-lesson/slide-quiz-editor';
 import { uploadBoardLessonImage } from '@/hooks/use-board-lessons';
 import {
   LESSON_ICONS,
@@ -43,6 +44,8 @@ export function SlideEditorCard({
   errors,
   collapsed,
   canDuplicate,
+  lessonGrade,
+  lessonSubject,
   onToggleCollapse,
   onChange,
   onDuplicate,
@@ -55,6 +58,8 @@ export function SlideEditorCard({
   errors?: string[];
   collapsed: boolean;
   canDuplicate: boolean;
+  lessonGrade: number | null;
+  lessonSubject: string;
   onToggleCollapse: () => void;
   onChange: (patch: Partial<BoardLessonSlide>) => void;
   onDuplicate: () => void;
@@ -133,6 +138,7 @@ export function SlideEditorCard({
               <span className="text-xs text-muted-foreground">
                 {index + 1}-slayd · {SLIDE_LAYOUTS.find((l) => l.value === slide.layout)?.label}
                 {slide.image ? ' · rasm bor' : ''}
+                {slide.quiz?.length ? ` · jonli test: ${slide.quiz.length} savol` : ''}
               </span>
             )}
           </span>
@@ -322,6 +328,13 @@ export function SlideEditorCard({
               ))}
             </div>
           </div>
+
+          <SlideQuizEditor
+            slide={slide}
+            grade={lessonGrade}
+            subject={lessonSubject}
+            onChange={(quiz) => onChange({ quiz })}
+          />
         </div>
       )}
     </div>

@@ -10,6 +10,8 @@ import type {
   BoardLessonGenerateRequest,
   BoardLessonPayload,
   BoardLessonSummary,
+  SlideQuizGenerateRequest,
+  SlideQuizQuestion,
 } from '@/types/board-lesson';
 
 function errorMessage(error: unknown, fallback: string) {
@@ -114,6 +116,30 @@ export function useGenerateBoardLesson() {
   return useMutation({
     mutationFn: ({ body, signal }: { body: BoardLessonGenerateRequest; signal?: AbortSignal }) =>
       generateBoardLessonDraft(body, { signal }),
+  });
+}
+
+// Slayd matnidan jonli test savollari (AI) — natija muharrirga tushadi, saqlanmaydi
+export function useGenerateSlideQuiz() {
+  return useMutation({
+    mutationFn: async (body: SlideQuizGenerateRequest) => {
+      const res = await api.post<{ questions: SlideQuizQuestion[] }>('/board-lessons/slide-quiz/generate', body, {
+        timeout: GENERATE_TIMEOUT_MS,
+      });
+      return res.questions;
+    },
+  });
+}
+
+// Doskada slayddagi "Jonli test" — PIN bilan jonli o'yin yaratadi
+export function useStartSlideLive() {
+  return useMutation({
+    mutationFn: async ({ lessonId, slideId }: { lessonId: string; slideId: string }) => {
+      const res = await api.post<{ session: { pin: string; sessionId: string } }>(
+        `/board-lessons/${lessonId}/slides/${slideId}/live`
+      );
+      return res.session;
+    },
   });
 }
 

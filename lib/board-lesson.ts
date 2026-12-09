@@ -26,6 +26,7 @@ import type {
   BoardLessonSlide,
   LessonThemeKey,
   SlideLayout,
+  SlideQuizQuestion,
 } from '@/types/board-lesson';
 
 export const LESSON_LIMITS = {
@@ -36,6 +37,7 @@ export const LESSON_LIMITS = {
   slideBodyMax: LIVE_LIMITS.textMax,
   slidesMax: 50,
   exercisesMax: 50,
+  slideQuizMax: 10,
 } as const;
 
 // Doska fonlari: oq matn bilan yuqori kontrast (to'q to'yingan ranglar)
@@ -144,6 +146,10 @@ export function questionToExercise(q: LiveQuizQuestion): BoardLessonExercise {
   };
 }
 
+export function newSlideQuizQuestion(): SlideQuizQuestion {
+  return { text: '', options: ['', ''], correctIndex: 0, timeLimit: 20 };
+}
+
 export function sanitizeSlide(s: BoardLessonSlide): BoardLessonSlide {
   return {
     title: s.title.trim(),
@@ -152,7 +158,25 @@ export function sanitizeSlide(s: BoardLessonSlide): BoardLessonSlide {
     layout: s.layout,
     icon: s.icon || null,
     theme: s.theme || null,
+    quiz: (s.quiz ?? []).map((q) => ({
+      text: q.text.trim(),
+      options: q.options.map((o) => o.trim()),
+      correctIndex: q.correctIndex,
+      timeLimit: q.timeLimit,
+    })),
   };
+}
+
+// Slayd testi savollaridagi xatolar (slayd kartasida ko'rsatiladi)
+export function slideQuizProblems(quiz: SlideQuizQuestion[] = []) {
+  const list: string[] = [];
+  quiz.forEach((q, i) => {
+    const n = `Jonli test, ${i + 1}-savol`;
+    if (isRichTextEmpty(q.text)) list.push(`${n}: savol matnini yozing`);
+    if (q.options.some((o) => !o.trim())) list.push(`${n}: bo'sh variantni to'ldiring yoki o'chiring`);
+    else if (!q.options[q.correctIndex]?.trim()) list.push(`${n}: to'g'ri javobni belgilang`);
+  });
+  return list;
 }
 
 // Matn (HTML) tekshiruvi — rasm manbalari ham — validateQuestions ichida (richTextProblems)
@@ -168,6 +192,7 @@ export function validateSlides(slides: BoardLessonSlide[]) {
     if (!s.title.trim() && emptyBody && !s.image) list.push("Slayd bo'sh — sarlavha, matn yoki rasm qo'shing");
     if (!emptyBody) list.push(...richTextProblems(s.body));
     if (s.layout !== 'text' && !s.image) list.push('Bu ko’rinish uchun rasm yuklang');
+    list.push(...slideQuizProblems(s.quiz));
     if (list.length) errors[i] = list;
   });
   return errors;

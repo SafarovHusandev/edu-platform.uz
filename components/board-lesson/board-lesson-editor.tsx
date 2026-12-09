@@ -684,6 +684,8 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
                 errors={errors[item.key]}
                 collapsed={!expanded.has(item.key)}
                 canDuplicate={canAddSlide}
+                lessonGrade={grade === 'none' ? null : Number(grade)}
+                lessonSubject={subject}
                 onToggleCollapse={() => toggle(item.key)}
                 onChange={(patch) => updateSlide(item.key, patch)}
                 onDuplicate={() => duplicateSlide(index)}

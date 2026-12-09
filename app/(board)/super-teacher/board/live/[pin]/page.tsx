@@ -59,12 +59,6 @@ import type {
 } from '@/types/live-quiz';
 
 const LIST_HREF = '/super-teacher/live-quiz';
-
-// ?back= — o'yin boshqa sahifadan (masalan, dars slaydidan) boshlangan bo'lsa, o'sha yerga qaytamiz.
-// Faqat ichki /super-teacher/ manzillari qabul qilinadi (ochiq redirect bo'lmasin)
-function safeBackHref(back?: string) {
-  return back && back.startsWith('/super-teacher/') && !back.startsWith('//') ? back : null;
-}
 const FORBIDDEN_CODES = new Set(['UNAUTHORIZED', 'FORBIDDEN', 'NOT_HOST']);
 
 // readMs — o'qish bosqichining to'liq davomiyligi (progress chizig'i uchun)
@@ -472,13 +466,11 @@ function Finished({
   sessionId,
   onClose,
   busy,
-  closeLabel,
 }: {
   final: LiveHostGameEnd;
   sessionId?: string;
   onClose: () => void;
   busy: boolean;
-  closeLabel: string;
 }) {
   return (
     <div className="relative z-10 flex flex-1 flex-col gap-8">
@@ -514,7 +506,7 @@ function Finished({
           disabled={busy}
         >
           {busy ? <Loader2 className="size-7 animate-spin" /> : <X className="size-7" />}
-          {closeLabel}
+          Yopish
         </button>
       </div>
     </div>
@@ -523,16 +515,8 @@ function Finished({
 
 // ---------- Sahifa ----------
 
-export default function HostBoardPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ pin: string }>;
-  searchParams: Promise<{ back?: string }>;
-}) {
+export default function HostBoardPage({ params }: { params: Promise<{ pin: string }> }) {
   const { pin } = use(params);
-  const backHref = safeBackHref(use(searchParams).back);
-  const exitHref = backHref ?? LIST_HREF;
   const router = useRouter();
 
   const [game, setGame] = useState<{ quizTitle: string; sessionId?: string; totalQuestions: number } | null>(null);
@@ -653,7 +637,7 @@ export default function HostBoardPage({
     // O'yin serverda allaqachon yo'q bo'lsa ham ro'yxatga qaytamiz
     if (res?.ok || res?.code === 'GAME_NOT_FOUND') {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      router.push(exitHref);
+      router.push(LIST_HREF);
     }
   }
 
@@ -690,7 +674,7 @@ export default function HostBoardPage({
 
   return (
     <BoardLayout
-      exitHref={exitHref}
+      exitHref={LIST_HREF}
       controls={endButton}
       onExit={() =>
         !inGame || window.confirm("O'yin serverda davom etadi. Doskadan chiqasizmi?")
@@ -710,8 +694,8 @@ export default function HostBoardPage({
           <AlertTriangle className="size-20 text-[#FFC62E]" />
           <h1 className="font-heading text-4xl font-bold">{fatal.title}</h1>
           <p className="max-w-xl text-2xl text-white/75">{fatal.description}</p>
-          <Link href={exitHref} className={boardButton('primary')}>
-            {backHref ? 'Darsga qaytish' : "Viktorinalar ro'yxati"}
+          <Link href={LIST_HREF} className={boardButton('primary')}>
+            Viktorinalar ro&apos;yxati
           </Link>
         </div>
       ) : !status || !game ? (
@@ -755,13 +739,7 @@ export default function HostBoardPage({
       ) : status === 'reveal' && reveal ? (
         <Reveal question={question} reveal={reveal} busy={busy} onNext={() => hostCall('host:next')} />
       ) : status === 'finished' && final ? (
-        <Finished
-          final={final}
-          sessionId={game.sessionId}
-          busy={busy}
-          onClose={closeGame}
-          closeLabel={backHref ? 'Darsga qaytish' : 'Yopish'}
-        />
+        <Finished final={final} sessionId={game.sessionId} busy={busy} onClose={closeGame} />
       ) : (
         <div className="flex flex-1 items-center justify-center gap-4 text-3xl">
           <Loader2 className="size-10 animate-spin" />

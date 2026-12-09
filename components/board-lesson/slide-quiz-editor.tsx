@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Loader2, Plus, Sparkles, Timer, Trash2, X, Zap } from 'lucide-react';
+import { Check, Dumbbell, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { aiErrorInfo, useGenerateSlideQuiz } from '@/hooks/use-board-lessons';
 import { LESSON_LIMITS, newSlideQuizQuestion } from '@/lib/board-lesson';
-import { LIVE_LIMITS, TIME_LIMIT_OPTIONS, plainQuestionText } from '@/lib/live-quiz';
+import { LIVE_LIMITS, plainQuestionText } from '@/lib/live-quiz';
 import { isRichTextEmpty } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import type { BoardLessonSlide, SlideQuizQuestion } from '@/types/board-lesson';
@@ -21,7 +21,7 @@ function toPlain(text: string) {
   return /<[a-z]/i.test(text) ? plainQuestionText(text, LIVE_LIMITS.textMax) : text;
 }
 
-// Slayd kartasidagi ixtiyoriy "Jonli test": doskada shu slayddan jonli viktorina boshlanadi
+// Slayd kartasidagi ixtiyoriy mashq: doskada slayd ostidagi "Mashq" tugmasi bilan shu yerda yechiladi
 export function SlideQuizEditor({
   slide,
   grade,
@@ -71,7 +71,7 @@ export function SlideQuizEditor({
         onSuccess: (questions) => {
           const added = questions
             .slice(0, room)
-            .map((q) => ({ ...q, text: toPlain(q.text), timeLimit: q.timeLimit || 20 }));
+            .map((q) => ({ text: toPlain(q.text), options: q.options, correctIndex: q.correctIndex }));
           onChange([...quiz, ...added]);
           toast.success(`${added.length} ta savol qo'shildi — tekshirib chiqing`);
         },
@@ -88,13 +88,13 @@ export function SlideQuizEditor({
         className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-input px-4 py-3.5 text-left transition-colors hover:border-primary/50 hover:bg-primary-soft/40"
       >
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <Zap className="size-5" />
+          <Dumbbell className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Jonli test qo&apos;shish (ixtiyoriy)</span>
+          <span className="block font-semibold">Mashq test qo&apos;shish (ixtiyoriy)</span>
           <span className="block text-sm text-muted-foreground">
-            Slaydni tushuntirgach, doskadagi «Jonli test» tugmasi bilan o&apos;quvchilar telefonida tezkor viktorina
-            o&apos;ynaydi
+            Slaydni tushuntirgach, doskadagi «Mashq» tugmasi bilan shu mavzu bo&apos;yicha savollarni sinf bilan
+            birga yechasiz
           </span>
         </span>
         <Plus className="size-5 shrink-0 text-muted-foreground" />
@@ -106,17 +106,17 @@ export function SlideQuizEditor({
     <div className="flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary-soft/30 p-3.5 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Zap className="size-4.5" />
+          <Dumbbell className="size-4.5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
-            Jonli test{' '}
+            Mashq test{' '}
             <span className="text-sm font-normal text-muted-foreground">
               · {quiz.length}/{LESSON_LIMITS.slideQuizMax} savol
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
-            Doskada shu slaydda «Jonli test» tugmasi chiqadi. 3–5 ta savol yetarli.
+            Doskada shu slaydda «Mashq» tugmasi chiqadi. 3–5 ta savol yetarli.
           </p>
         </div>
         <Button
@@ -231,21 +231,6 @@ export function SlideQuizEditor({
                 <Plus /> Variant
               </Button>
             )}
-            <label className="ml-auto flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Timer className="size-4" />
-              <select
-                value={q.timeLimit}
-                onChange={(e) => update(qi, { timeLimit: Number(e.target.value) })}
-                className="h-8 rounded-lg border border-input bg-background px-2 text-sm text-foreground"
-                aria-label="Javob vaqti"
-              >
-                {TIME_LIMIT_OPTIONS.map((t) => (
-                  <option key={t} value={t}>
-                    {t} soniya
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         </div>
       ))}

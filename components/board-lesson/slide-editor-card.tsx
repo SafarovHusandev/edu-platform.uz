@@ -138,7 +138,7 @@ export function SlideEditorCard({
               <span className="text-xs text-muted-foreground">
                 {index + 1}-slayd · {SLIDE_LAYOUTS.find((l) => l.value === slide.layout)?.label}
                 {slide.image ? ' · rasm bor' : ''}
-                {slide.quiz?.length ? ` · jonli test: ${slide.quiz.length} savol` : ''}
+                {slide.quiz?.length ? ` · mashq: ${slide.quiz.length} savol` : ''}
               </span>
             )}
           </span>

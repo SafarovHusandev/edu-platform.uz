@@ -147,7 +147,7 @@ export function questionToExercise(q: LiveQuizQuestion): BoardLessonExercise {
 }
 
 export function newSlideQuizQuestion(): SlideQuizQuestion {
-  return { text: '', options: ['', ''], correctIndex: 0, timeLimit: 20 };
+  return { text: '', options: ['', ''], correctIndex: 0 };
 }
 
 export function sanitizeSlide(s: BoardLessonSlide): BoardLessonSlide {
@@ -162,16 +162,15 @@ export function sanitizeSlide(s: BoardLessonSlide): BoardLessonSlide {
       text: q.text.trim(),
       options: q.options.map((o) => o.trim()),
       correctIndex: q.correctIndex,
-      timeLimit: q.timeLimit,
     })),
   };
 }
 
-// Slayd testi savollaridagi xatolar (slayd kartasida ko'rsatiladi)
+// Slayd mashqi savollaridagi xatolar (slayd kartasida ko'rsatiladi)
 export function slideQuizProblems(quiz: SlideQuizQuestion[] = []) {
   const list: string[] = [];
   quiz.forEach((q, i) => {
-    const n = `Jonli test, ${i + 1}-savol`;
+    const n = `Slayd mashqi, ${i + 1}-savol`;
     if (isRichTextEmpty(q.text)) list.push(`${n}: savol matnini yozing`);
     if (q.options.some((o) => !o.trim())) list.push(`${n}: bo'sh variantni to'ldiring yoki o'chiring`);
     else if (!q.options[q.correctIndex]?.trim()) list.push(`${n}: to'g'ri javobni belgilang`);

@@ -2,8 +2,6 @@
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,23 +13,23 @@ import {
   RotateCcw,
   Star,
   Trophy,
-  Zap,
 } from 'lucide-react';
 import { BoardLayout, boardButton } from '@/components/super-teacher/board-layout';
 import { useBoardSound } from '@/components/super-teacher/sound-toggle';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { LessonBackdrop, SlideView } from '@/components/board-lesson/slide-view';
 import { ExerciseView, StarRow, type ExerciseOutcome } from '@/components/board-lesson/exercise-view';
-import { useBoardLesson, useStartSlideLive } from '@/hooks/use-board-lessons';
+import { useBoardLesson } from '@/hooks/use-board-lessons';
 import { ApiError } from '@/lib/api-client';
 import { lessonTheme } from '@/lib/board-lesson';
 import { sounds } from '@/lib/class-roster';
 import { cn } from '@/lib/utils';
-import type { BoardLesson } from '@/types/board-lesson';
+import type { BoardLesson, BoardLessonExercise } from '@/types/board-lesson';
 
 const LIST_HREF = '/super-teacher/lessons';
 
-type Phase = 'cover' | 'slides' | 'practice-intro' | 'practice' | 'finish';
+// slide-practice — joriy slaydning o'z mashqi (slayd tushuntirilgach, shu yerning o'zida)
+type Phase = 'cover' | 'slides' | 'slide-practice' | 'practice-intro' | 'practice' | 'finish';
 
 function useSwipe(onLeft: () => void, onRight: () => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -53,24 +51,23 @@ function useSwipe(onLeft: () => void, onRight: () => void) {
   };
 }
 
-function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSlide: number | null }) {
-  const router = useRouter();
-  const startLive = useStartSlideLive();
+function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
   const { muted, button: soundButton } = useBoardSound();
   const confetti = useRef<ConfettiHandle>(null);
   const slides = lesson.slides;
   const exercises = lesson.exercises;
   const theme = lessonTheme(lesson.theme);
 
-  // Jonli testdan qaytganda (?slide=N) — o'sha slayddan davom etadi
-  const resume = initialSlide !== null && initialSlide < slides.length ? initialSlide : null;
-  const [phase, setPhase] = useState<Phase>(resume !== null ? 'slides' : 'cover');
-  const [slideIndex, setSlideIndex] = useState(resume ?? 0);
+  const [phase, setPhase] = useState<Phase>('cover');
+  const [slideIndex, setSlideIndex] = useState(0);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [exIndex, setExIndex] = useState(0);
   const [outcomes, setOutcomes] = useState<(ExerciseOutcome | null)[]>([]);
   // Mashqni qaytadan boshlaganda ExerciseView holatini tozalash uchun
   const [round, setRound] = useState(0);
+  // Slayd mashqi: savol tartibi va natijalari (dars oxiridagi mashqlardan alohida)
+  const [spIndex, setSpIndex] = useState(0);
+  const [spOutcomes, setSpOutcomes] = useState<(ExerciseOutcome | null)[]>([]);
 
   const play = useCallback((fn: () => void) => !muted && fn(), [muted]);
 
@@ -83,22 +80,27 @@ function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSl
     [slides.length]
   );
 
-  // Slayddagi "Jonli test": o'yin yaratiladi, o'qituvchi PIN ekraniga o'tadi
-  const startSlideLive = () => {
-    const slide = slides[slideIndex];
-    if (!slide?._id || startLive.isPending) return;
-    startLive.mutate(
-      { lessonId: lesson._id, slideId: slide._id },
-      {
-        onSuccess: ({ pin }) => {
-          const back = `/super-teacher/board/lesson/${lesson._id}?slide=${slideIndex}`;
-          router.push(`/super-teacher/board/live/${pin}?back=${encodeURIComponent(back)}`);
-        },
-        onError: (error) =>
-          toast.error(error instanceof ApiError && error.message ? error.message : "Jonli testni boshlab bo'lmadi"),
-      }
-    );
-  };
+  const slidePractice: BoardLessonExercise[] = (slides[slideIndex]?.quiz ?? []).map((q) => ({
+    text: q.text,
+    image: null,
+    options: q.options,
+    correctIndex: q.correctIndex,
+  }));
+
+  const startSlidePractice = useCallback(() => {
+    const count = slides[slideIndex]?.quiz?.length ?? 0;
+    if (!count) return;
+    setSpOutcomes(Array.from({ length: count }, () => null));
+    setSpIndex(0);
+    setRound((r) => r + 1);
+    setPhase('slide-practice');
+    play(sounds.whoosh);
+  }, [slides, slideIndex, play]);
+
+  const backToSlide = useCallback(() => {
+    setDirection('prev');
+    setPhase('slides');
+  }, []);
 
   const startPractice = useCallback(() => {
     setOutcomes(exercises.map(() => null));
@@ -134,6 +136,20 @@ function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSl
     play(sounds.whoosh);
   }, [slideIndex, play]);
 
+  const spSolved = spOutcomes[spIndex] != null;
+  const spLast = spIndex >= slidePractice.length - 1;
+  const nextSlidePractice = useCallback(() => {
+    if (!spSolved) return;
+    if (!spLast) {
+      setSpIndex((i) => i + 1);
+      play(sounds.whoosh);
+    } else {
+      // Mashq tugadi — mavzuni keyingi slayddan davom ettiramiz
+      setPhase('slides');
+      nextSlide();
+    }
+  }, [spSolved, spLast, play, nextSlide]);
+
   const solved = outcomes[exIndex] != null;
   const nextExercise = useCallback(() => {
     if (!solved) return;
@@ -157,11 +173,14 @@ function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSl
       } else if (phase === 'practice' && forward && solved) {
         e.preventDefault();
         nextExercise();
+      } else if (phase === 'slide-practice' && forward && spSolved) {
+        e.preventDefault();
+        nextSlidePractice();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, nextSlide, prevSlide, nextExercise, solved]);
+  }, [phase, nextSlide, prevSlide, nextExercise, solved, nextSlidePractice, spSolved]);
 
   const swipe = useSwipe(nextSlide, prevSlide);
 
@@ -223,13 +242,11 @@ function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSl
             {!!slides[slideIndex].quiz?.length && (
               <button
                 type="button"
-                onClick={startSlideLive}
-                disabled={startLive.isPending}
+                onClick={startSlidePractice}
                 className={boardButton('success', 'min-h-14 shrink-0 px-5 text-lg sm:px-6')}
-                title="O'quvchilar telefonida shu slayd bo'yicha tezkor viktorina"
+                title="Shu slayd bo'yicha mashq"
               >
-                {startLive.isPending ? <Loader2 className="size-6 animate-spin" /> : <Zap className="size-6" />}
-                Jonli test
+                <Dumbbell className="size-6" /> Mashq
                 <span className="rounded-full bg-white/20 px-2 py-0.5 text-sm">{slides[slideIndex].quiz!.length}</span>
               </button>
             )}
@@ -283,6 +300,55 @@ function LessonPlayer({ lesson, initialSlide }: { lesson: BoardLesson; initialSl
                 {slideIndex < slides.length - 1 ? 'Keyingi' : exercises.length ? 'Mashq' : 'Yakunlash'}
               </span>
               {slideIndex < slides.length - 1 ? <ArrowRight className="size-7" /> : exercises.length ? <Dumbbell className="size-7" /> : <Flag className="size-7" />}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'slide-practice' && slidePractice[spIndex] && (
+        <div className="flex flex-1 flex-col gap-5">
+          <div className="flex items-center gap-4 pr-0 lg:pr-80">
+            <button type="button" onClick={backToSlide} className={boardButton('secondary', 'min-h-14 shrink-0 px-4 text-lg')}>
+              <ArrowLeft className="size-6" /> <span className="hidden sm:inline">Slaydga qaytish</span>
+            </button>
+            <div className="flex flex-1 gap-1.5" aria-hidden>
+              {slidePractice.map((_, i) => {
+                const o = spOutcomes[i];
+                return (
+                  <span
+                    key={i}
+                    className={cn(
+                      'h-3 flex-1 rounded-full transition-colors',
+                      o ? (o.stars === 3 ? 'bg-[#FFD166]' : o.stars > 0 ? 'bg-white' : 'bg-white/40') : i === spIndex ? 'bg-white/50' : 'bg-white/15'
+                    )}
+                  />
+                );
+              })}
+            </div>
+            <span className="flex items-center gap-2 rounded-full bg-black/20 px-4 py-2 font-heading text-2xl font-bold tabular-nums">
+              <Star className="size-7 fill-[#FFD166] text-[#FFD166]" />{' '}
+              {spOutcomes.reduce((sum, o) => sum + (o?.stars ?? 0), 0)}
+            </span>
+          </div>
+
+          <div key={`sp-${round}-${spIndex}`} className="lesson-enter-next flex flex-1 flex-col">
+            <ExerciseView
+              exercise={slidePractice[spIndex]}
+              index={spIndex}
+              total={slidePractice.length}
+              onAnswer={(correct, point) => {
+                if (correct) {
+                  play(sounds.win);
+                  confetti.current?.burst({ x: point.x, y: point.y });
+                } else play(sounds.wrong);
+              }}
+              onSolved={(outcome) => setSpOutcomes((list) => list.map((o, i) => (i === spIndex ? outcome : o)))}
+            />
+          </div>
+
+          <div className={cn('flex justify-end transition-opacity', !spSolved && 'pointer-events-none opacity-0')}>
+            <button type="button" onClick={nextSlidePractice} className={boardButton('primary', 'min-h-20 px-12 text-2xl')}>
+              {spLast ? 'Mavzuni davom ettirish' : 'Keyingi savol'} <ArrowRight className="size-7" />
             </button>
           </div>
         </div>
@@ -467,16 +533,8 @@ function FinishScreen({
   );
 }
 
-export default function BoardLessonPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ slide?: string }>;
-}) {
+export default function BoardLessonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const slideParam = Number(use(searchParams).slide);
-  const initialSlide = Number.isInteger(slideParam) && slideParam >= 0 ? slideParam : null;
   const { data: lesson, isLoading, isError, error, refetch } = useBoardLesson(id);
 
   if (isLoading) {
@@ -518,5 +576,5 @@ export default function BoardLessonPage({
     );
   }
 
-  return <LessonPlayer key={lesson._id} lesson={lesson} initialSlide={initialSlide} />;
+  return <LessonPlayer key={lesson._id} lesson={lesson} />;
 }

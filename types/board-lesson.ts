@@ -17,7 +17,7 @@ export interface BoardLessonSlide {
   icon?: string | null;
   // null — dars mavzusi rangida
   theme?: LessonThemeKey | null;
-  // Ixtiyoriy "Jonli test": doskada shu slayddan jonli viktorina boshlanadi (≤10 savol)
+  // Ixtiyoriy mashq: slayd tushuntirilgach, doskada shu yerda yechiladi (≤10 savol)
   quiz?: SlideQuizQuestion[];
 }
 
@@ -27,8 +27,6 @@ export interface SlideQuizQuestion {
   // 2–4 variant, har biri ≤120 belgi
   options: string[];
   correctIndex: number;
-  // 5–120 soniya
-  timeLimit: number;
 }
 
 // POST /board-lessons/slide-quiz/generate

@@ -119,7 +119,7 @@ export function useGenerateBoardLesson() {
   });
 }
 
-// Slayd matnidan jonli test savollari (AI) — natija muharrirga tushadi, saqlanmaydi
+// Slayd matnidan mashq savollari (AI) — natija muharrirga tushadi, saqlanmaydi
 export function useGenerateSlideQuiz() {
   return useMutation({
     mutationFn: async (body: SlideQuizGenerateRequest) => {
@@ -127,18 +127,6 @@ export function useGenerateSlideQuiz() {
         timeout: GENERATE_TIMEOUT_MS,
       });
       return res.questions;
-    },
-  });
-}
-
-// Doskada slayddagi "Jonli test" — PIN bilan jonli o'yin yaratadi
-export function useStartSlideLive() {
-  return useMutation({
-    mutationFn: async ({ lessonId, slideId }: { lessonId: string; slideId: string }) => {
-      const res = await api.post<{ session: { pin: string; sessionId: string } }>(
-        `/board-lessons/${lessonId}/slides/${slideId}/live`
-      );
-      return res.session;
     },
   });
 }

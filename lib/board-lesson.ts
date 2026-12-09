@@ -265,3 +265,18 @@ export function parseLessonValidation(error: unknown): ParsedLessonValidation | 
   if (!list.length) result.fields._ = error.message;
   return result;
 }
+
+// Fan maydoni uchun tez tanlash
+export const LESSON_SUBJECTS = [
+  'Matematika',
+  'Ona tili',
+  'Adabiyot',
+  'Ingliz tili',
+  'Rus tili',
+  'Tarix',
+  'Biologiya',
+  'Fizika',
+  'Kimyo',
+  'Geografiya',
+  'Informatika',
+];

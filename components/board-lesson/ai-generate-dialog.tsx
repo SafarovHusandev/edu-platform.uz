@@ -21,12 +21,29 @@ import {
   useGenerateBoardLesson,
   type AiErrorInfo,
 } from '@/hooks/use-board-lessons';
-import { LESSON_LIMITS } from '@/lib/board-lesson';
+import { LESSON_LIMITS, LESSON_SUBJECTS } from '@/lib/board-lesson';
 import { cn } from '@/lib/utils';
 import type { BoardLessonDraft } from '@/types/board-lesson';
 
-const SLIDE_COUNTS = [4, 6, 8];
-const EXERCISE_COUNTS = [5, 8, 10];
+const SLIDE_COUNTS = [
+  { n: 4, hint: 'qisqa' },
+  { n: 6, hint: "o'rtacha" },
+  { n: 8, hint: 'batafsil' },
+];
+const EXERCISE_COUNTS = [
+  { n: 5, hint: 'tezkor' },
+  { n: 8, hint: "o'rtacha" },
+  { n: 10, hint: "ko'p" },
+];
+// Mavzu bo'sh bo'lsa — bosilganda maydonga yoziladigan namunalar
+const TOPIC_EXAMPLES = ['Oddiy kasrlar', 'Fotosintez', 'Amir Temur davlati', 'Present Simple', 'Suvning aylanishi'];
+// Qo'shimcha istak uchun tayyor iboralar (bosilganda qo'shiladi / olib tashlanadi)
+const NOTE_IDEAS = [
+  "Hayotiy misollar ko'proq bo'lsin",
+  'Oddiy tilda tushuntirilsin',
+  "Mashqlar qiyinroq bo'lsin",
+  "Qiziqarli faktlar qo'shilsin",
+];
 const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
 const NOTES_MAX = 300;
 const TOPIC_MIN = 3;
@@ -65,6 +82,10 @@ function storeGrade(grade: number) {
 export interface AiRequestedCounts {
   slideCount: number;
   exerciseCount: number;
+}
+
+function Optional() {
+  return <span className="font-normal text-muted-foreground">· ixtiyoriy</span>;
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -114,6 +135,18 @@ export function AiGenerateDialog({
 
   const topicTooShort = topic.trim().length < TOPIC_MIN;
   const canSubmit = !topicTooShort && !!grade && !pending;
+  // "Yaratish" nega o'chiqligini ko'rsatish uchun
+  const missing = [topicTooShort && 'mavzuni yozing', !grade && 'sinfni tanlang'].filter(Boolean).join(' va ');
+
+  function toggleNote(idea: string) {
+    const parts = notes
+      .split(/\s*;\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const next = parts.includes(idea) ? parts.filter((p) => p !== idea) : [...parts, idea];
+    setNotes(next.join('; ').slice(0, NOTES_MAX));
+    clearField('notes');
+  }
 
   function clearField(field: string) {
     if (error?.fields[field]) setError({ ...error, fields: { ...error.fields, [field]: '' } });
@@ -196,9 +229,16 @@ export function AiGenerateDialog({
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div
+            className="-mx-1 flex max-h-[min(62svh,640px)] flex-col gap-4 overflow-y-auto px-1"
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submit();
+            }}
+          >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ai-topic">Mavzu</Label>
+              <Label htmlFor="ai-topic">
+                Mavzu <span className="text-destructive">*</span>
+              </Label>
               <Input
                 id="ai-topic"
                 value={topic}
@@ -213,6 +253,24 @@ export function AiGenerateDialog({
                 aria-invalid={!!fields.topic || undefined}
                 autoFocus
               />
+              {!topic.trim() && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  Namuna:
+                  {TOPIC_EXAMPLES.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => {
+                        setTopic(example);
+                        clearField('topic');
+                      }}
+                      className="rounded-full bg-muted px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              )}
               <FieldError
                 message={
                   fields.topic ||
@@ -222,8 +280,10 @@ export function AiGenerateDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label>Sinf</Label>
-              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Sinf">
+              <Label id="ai-grade-label">
+                Sinf <span className="text-destructive">*</span>
+              </Label>
+              <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="radiogroup" aria-labelledby="ai-grade-label">
                 {GRADES.map((g) => (
                   <button
                     key={g}
@@ -244,7 +304,9 @@ export function AiGenerateDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ai-subject">Fan (ixtiyoriy)</Label>
+              <Label htmlFor="ai-subject">
+                Fan <Optional />
+              </Label>
               <Input
                 id="ai-subject"
                 value={subject}
@@ -253,10 +315,32 @@ export function AiGenerateDialog({
                   setSubject(e.target.value);
                   clearField('subject');
                 }}
-                placeholder="Matematika"
+                placeholder="Fan nomini yozing yoki pastdan tanlang"
                 className="h-11 text-base"
                 aria-invalid={!!fields.subject || undefined}
               />
+              <div className="flex flex-wrap gap-1.5">
+                {LESSON_SUBJECTS.map((name) => {
+                  const on = subject.trim().toLowerCase() === name.toLowerCase();
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setSubject(on ? '' : name);
+                        clearField('subject');
+                      }}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                        on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
+                      )}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
               <FieldError message={fields.subject} />
             </div>
 
@@ -264,17 +348,23 @@ export function AiGenerateDialog({
               <div className="flex flex-col gap-1.5">
                 <Label>Slaydlar soni</Label>
                 <div className="flex gap-1.5">
-                  {SLIDE_COUNTS.map((n) => (
+                  {SLIDE_COUNTS.map(({ n, hint }) => (
                     <button
                       key={n}
                       type="button"
+                      aria-pressed={slideCount === n}
                       onClick={() => {
                         setSlideCount(n);
                         clearField('slideCount');
                       }}
-                      className={cn(chip, 'flex-1', slideCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input')}
+                      className={cn(
+                        chip,
+                        'h-auto flex-1 flex-col gap-0 py-1.5',
+                        slideCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
+                      )}
                     >
-                      {n}
+                      <span className="text-base">{n}</span>
+                      <span className="text-[11px] font-medium opacity-70">{hint}</span>
                     </button>
                   ))}
                 </div>
@@ -283,17 +373,23 @@ export function AiGenerateDialog({
               <div className="flex flex-col gap-1.5">
                 <Label>Mashqlar soni</Label>
                 <div className="flex gap-1.5">
-                  {EXERCISE_COUNTS.map((n) => (
+                  {EXERCISE_COUNTS.map(({ n, hint }) => (
                     <button
                       key={n}
                       type="button"
+                      aria-pressed={exerciseCount === n}
                       onClick={() => {
                         setExerciseCount(n);
                         clearField('exerciseCount');
                       }}
-                      className={cn(chip, 'flex-1', exerciseCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input')}
+                      className={cn(
+                        chip,
+                        'h-auto flex-1 flex-col gap-0 py-1.5',
+                        exerciseCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
+                      )}
                     >
-                      {n}
+                      <span className="text-base">{n}</span>
+                      <span className="text-[11px] font-medium opacity-70">{hint}</span>
                     </button>
                   ))}
                 </div>
@@ -303,10 +399,32 @@ export function AiGenerateDialog({
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="ai-notes">Qo&apos;shimcha istak (ixtiyoriy)</Label>
+                <Label htmlFor="ai-notes">
+                  Qo&apos;shimcha istak <Optional />
+                </Label>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {notes.length}/{NOTES_MAX}
                 </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {NOTE_IDEAS.map((idea) => {
+                  const on = notes.split(/\s*;\s*/).includes(idea);
+                  return (
+                    <button
+                      key={idea}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleNote(idea)}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                        on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
+                      )}
+                    >
+                      {on ? '✓ ' : '+ '}
+                      {idea}
+                    </button>
+                  );
+                })}
               </div>
               <Textarea
                 id="ai-notes"
@@ -317,7 +435,7 @@ export function AiGenerateDialog({
                   clearField('notes');
                 }}
                 rows={2}
-                placeholder="Masalan: hayotiy misollar ko'proq bo'lsin"
+                placeholder="O'zingiz yozing yoki yuqoridan tanlang"
                 aria-invalid={!!fields.notes || undefined}
               />
               <FieldError message={fields.notes} />
@@ -340,13 +458,24 @@ export function AiGenerateDialog({
         )}
 
         {!pending && (
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Bekor qilish
-            </Button>
-            <Button onClick={submit} disabled={!canSubmit}>
-              <Sparkles className="size-4" /> Yaratish
-            </Button>
+          <DialogFooter className="items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {missing ? (
+                <>Yaratish uchun {missing}</>
+              ) : (
+                <>
+                  {slideCount} slayd + {exerciseCount} mashq · ~1–2 daqiqa
+                </>
+              )}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                Bekor qilish
+              </Button>
+              <Button onClick={submit} disabled={!canSubmit} title="Ctrl+Enter">
+                <Sparkles className="size-4" /> Yaratish
+              </Button>
+            </div>
           </DialogFooter>
         )}
       </DialogContent>

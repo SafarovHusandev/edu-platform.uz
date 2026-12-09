@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,8 +20,11 @@ import {
 } from '@dnd-kit/sortable';
 import {
   AlertTriangle,
+  Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Dumbbell,
   Loader2,
   Play,
@@ -38,13 +41,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { QuestionEditorCard } from '@/components/live-quiz/question-editor-card';
 import { SlideEditorCard } from '@/components/board-lesson/slide-editor-card';
 import { LessonBackdrop, SlideView } from '@/components/board-lesson/slide-view';
@@ -74,6 +70,7 @@ import {
   sanitizeSlide,
   validateExercises,
   validateSlides,
+  LESSON_SUBJECTS as SUBJECTS,
 } from '@/lib/board-lesson';
 import { newQuestion } from '@/lib/live-quiz';
 import { isRichTextEmpty } from '@/lib/rich-text';
@@ -93,10 +90,45 @@ interface ExerciseItem {
 let keySeq = 0;
 const nextKey = (prefix: string) => `${prefix}${++keySeq}`;
 
-const GRADE_ITEMS: Record<string, string> = {
-  none: 'Tanlanmagan',
-  ...Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i + 1), `${i + 1}-sinf`])),
-};
+const GRADES = Array.from({ length: 11 }, (_, i) => String(i + 1));
+
+
+// Bo'lim sarlavhasi: qadam raqami, nomi, izoh va o'ng tomondagi amallar
+function StepHeading({
+  step,
+  title,
+  count,
+  hint,
+  actions,
+}: {
+  step: number;
+  title: string;
+  count?: string;
+  hint?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-sm font-bold text-primary-foreground">
+          {step}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-heading text-lg font-semibold leading-8">
+            {title}
+            {count && <span className="ml-1.5 text-base font-medium text-muted-foreground">{count}</span>}
+          </h2>
+          {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+        </div>
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+function Optional() {
+  return <span className="font-normal text-muted-foreground">· ixtiyoriy</span>;
+}
 
 function omitKey<T>(record: Record<string, T>, key: string) {
   const next = { ...record };
@@ -365,6 +397,44 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
     router.push(`/super-teacher/board/lesson/${lesson._id}`);
   }
 
+  // Yangi bo'sh darsda katta AI banneri ko'rinadi — sarlavhadagi tugma takrorlanmaydi
+  const showAiBanner = !lesson && isBlank;
+
+  // Ctrl+S / Cmd+S — saqlash (submit har renderda yangilanadi)
+  const submitRef = useRef(submit);
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        submitRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  function setAllExpanded(keys: string[], open: boolean) {
+    setExpanded((s) => {
+      const next = new Set(s);
+      keys.forEach((k) => (open ? next.add(k) : next.delete(k)));
+      return next;
+    });
+  }
+
+  function expandAllButton(keys: string[]) {
+    if (keys.length < 2) return null;
+    const allOpen = keys.every((k) => expanded.has(k));
+    return (
+      <Button variant="ghost" size="sm" onClick={() => setAllExpanded(keys, !allOpen)}>
+        {allOpen ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
+        {allOpen ? "Hammasini yig'ish" : 'Hammasini yoyish'}
+      </Button>
+    );
+  }
+
   const previewCount = preview?.kind === 'slide' ? slides.length : exercises.length;
   const movePreview = (delta: number) => {
     setPreview((p) => (p ? { ...p, index: Math.min(previewCount - 1, Math.max(0, p.index + delta)) } : p));
@@ -384,9 +454,11 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
         className="mb-0"
         actions={
           <>
-            <Button size="lg" variant="outline" onClick={() => setAiOpen(true)}>
-              <Sparkles className="size-4 text-primary" /> AI bilan yaratish
-            </Button>
+            {!showAiBanner && (
+              <Button size="lg" variant="outline" onClick={() => setAiOpen(true)}>
+                <Sparkles className="size-4 text-primary" /> AI bilan yaratish
+              </Button>
+            )}
             {lesson && (
               <Button size="lg" onClick={startOnBoard}>
                 <Play className="size-4" /> Doskada boshlash
@@ -425,7 +497,7 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
         </div>
       )}
 
-      {!lesson && isBlank && (
+      {showAiBanner && (
         <button
           type="button"
           onClick={() => setAiOpen(true)}
@@ -448,8 +520,11 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
 
       {/* Asosiy ma'lumotlar */}
       <div className="flex flex-col gap-4 rounded-[20px] border border-border bg-card p-4 sm:p-5">
+        <StepHeading step={1} title="Asosiy ma'lumotlar" />
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="bl-title">Mavzu</Label>
+          <Label htmlFor="bl-title">
+            Mavzu <span className="text-destructive">*</span>
+          </Label>
           <Input
             id="bl-title"
             value={title}
@@ -465,48 +540,80 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
           />
           {titleError && <p className="text-sm text-destructive">{titleError}</p>}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="bl-subject">Fan (ixtiyoriy)</Label>
-            <Input
-              id="bl-subject"
-              value={subject}
-              maxLength={LESSON_LIMITS.subjectMax}
-              onChange={(e) => {
-                setSubject(e.target.value);
-                touch();
-              }}
-              placeholder="Matematika"
-              className="h-11 text-base"
-            />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="bl-subject">
+            Fan <Optional />
+          </Label>
+          <Input
+            id="bl-subject"
+            value={subject}
+            maxLength={LESSON_LIMITS.subjectMax}
+            onChange={(e) => {
+              setSubject(e.target.value);
+              touch();
+            }}
+            placeholder="Fan nomini yozing yoki pastdan tanlang"
+            className="h-11 text-base"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {SUBJECTS.map((name) => {
+              const on = subject.trim().toLowerCase() === name.toLowerCase();
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setSubject(on ? '' : name);
+                    touch();
+                  }}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                    on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
+                  )}
+                >
+                  {name}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Sinf (ixtiyoriy)</Label>
-            <Select
-              value={grade}
-              onValueChange={(v) => {
-                if (!v) return;
-                setGrade(v);
-                touch();
-              }}
-              items={GRADE_ITEMS}
-            >
-              <SelectTrigger className="h-11 w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(GRADE_ITEMS).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label id="bl-grade-label">
+            Sinf <Optional />
+          </Label>
+          <div role="radiogroup" aria-labelledby="bl-grade-label" className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
+            {['none', ...GRADES].map((value) => {
+              const on = grade === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  title={value === 'none' ? 'Sinf tanlanmagan' : `${value}-sinf`}
+                  onClick={() => {
+                    setGrade(value);
+                    touch();
+                  }}
+                  className={cn(
+                    'h-10 rounded-xl border text-sm font-semibold tabular-nums transition-colors',
+                    on
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-input bg-card hover:border-primary/40'
+                  )}
+                >
+                  {value === 'none' ? '—' : value}
+                </button>
+              );
+            })}
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <Label htmlFor="bl-desc">Qisqa tavsif (ixtiyoriy)</Label>
+            <Label htmlFor="bl-desc">
+              Qisqa tavsif <Optional />
+            </Label>
             <span className="text-xs tabular-nums text-muted-foreground">
               {description.length}/{LESSON_LIMITS.descriptionMax}
             </span>
@@ -541,7 +648,14 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
                   theme === key ? 'ring-[3px] ring-primary' : 'opacity-85 hover:opacity-100'
                 )}
               >
-                {LESSON_THEMES[key].label}
+                <span className="flex w-full items-end justify-between gap-1">
+                  {LESSON_THEMES[key].label}
+                  {theme === key && (
+                    <span className="flex size-5 items-center justify-center rounded-full bg-white text-primary">
+                      <Check className="size-3.5" strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
               </button>
             ))}
           </div>
@@ -549,13 +663,14 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
       </div>
 
       {/* Slaydlar */}
-      <div className="flex items-center justify-between gap-3 pt-2">
-        <h2 className="flex items-center gap-2 font-heading text-lg font-semibold">
-          <Presentation className="size-5 text-primary" /> Mavzu slaydlari{' '}
-          <span className="text-muted-foreground">
-            ({slides.length}/{LESSON_LIMITS.slidesMax})
-          </span>
-        </h2>
+      <div className="pt-2">
+        <StepHeading
+          step={2}
+          title="Mavzu slaydlari"
+          count={`${slides.length}/${LESSON_LIMITS.slidesMax}`}
+          hint="Mavzuni doskada bosqichma-bosqich tushuntirish. Tartibni sudrab o'zgartirish mumkin."
+          actions={expandAllButton(slides.map((i) => i.key))}
+        />
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd(setSlides)}>
         <SortableContext items={slides.map((i) => i.key)} strategy={verticalListSortingStrategy}>
@@ -594,17 +709,14 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
       </Button>
 
       {/* Mashqlar */}
-      <div className="flex flex-col gap-1 pt-4">
-        <h2 className="flex items-center gap-2 font-heading text-lg font-semibold">
-          <Dumbbell className="size-5 text-primary" /> Mustahkamlash mashqlari{' '}
-          <span className="text-muted-foreground">
-            ({exercises.length}/{LESSON_LIMITS.exercisesMax})
-          </span>
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Mavzudan keyin doskada o&apos;quvchilar chiqib javobni bosadi. To&apos;g&apos;ri javobga konfetti va
-          yulduzlar beriladi.
-        </p>
+      <div className="pt-4">
+        <StepHeading
+          step={3}
+          title="Mustahkamlash mashqlari"
+          count={`${exercises.length}/${LESSON_LIMITS.exercisesMax}`}
+          hint="Mavzudan keyin doskada o'quvchilar chiqib javobni bosadi. To'g'ri javobga konfetti va yulduzlar beriladi."
+          actions={expandAllButton(exercises.map((i) => i.key))}
+        />
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd(setExercises)}>
         <SortableContext items={exercises.map((i) => i.key)} strategy={verticalListSortingStrategy}>
@@ -655,8 +767,19 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
 
       {/* Saqlash paneli — doim ko'rinadi */}
       <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-[18px] border border-border bg-card/95 p-3 shadow-lg backdrop-blur lg:bottom-4">
-        <span className={cn('px-2 text-sm', dirty ? 'font-semibold text-gold-foreground' : 'text-muted-foreground')}>
-          {dirty ? "Saqlanmagan o'zgarishlar bor" : lesson ? "Barcha o'zgarishlar saqlangan" : 'Yangi dars'}
+        <span className="flex min-w-0 flex-col px-2">
+          <span className={cn('text-sm', dirty ? 'font-semibold text-gold-foreground' : 'text-muted-foreground')}>
+            {dirty ? "Saqlanmagan o'zgarishlar bor" : lesson ? "Barcha o'zgarishlar saqlangan" : 'Yangi dars'}
+          </span>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Presentation className="size-3.5" /> {slides.length} slayd
+            </span>
+            <span className="flex items-center gap-1">
+              <Dumbbell className="size-3.5" /> {exercises.length} mashq
+            </span>
+            <span className="hidden sm:inline">· Ctrl+S — saqlash</span>
+          </span>
         </span>
         <div className="flex gap-2">
           <Button variant="ghost" size="lg" render={<Link href="/super-teacher/lessons" />}>

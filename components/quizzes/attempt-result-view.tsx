@@ -6,6 +6,7 @@ import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { calculateQuizDiamonds } from '@/lib/gamification';
 import { formatDateTime, formatDuration } from '@/lib/format';
+import { getAttemptQuestions } from '@/lib/quiz-rules';
 import { cn } from '@/lib/utils';
 import type { Attempt, EvaluatedAnswer, Question, Quiz } from '@/types';
 
@@ -60,7 +61,7 @@ interface AttemptResultViewProps {
 }
 
 export function AttemptResultView({ quiz, attempt, isPremium, actions }: AttemptResultViewProps) {
-  const questions = quiz.questions ?? [];
+  const questions = getAttemptQuestions(quiz.questions, attempt);
   const answerByQuestion = new Map(attempt.answers.map((a) => [a.question, a]));
   const isPending = attempt.status === 'submitted';
   const isExpired = attempt.status === 'expired';

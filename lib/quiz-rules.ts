@@ -1,3 +1,5 @@
+import type { Attempt, Question } from '@/types';
+
 // Backenddagi config/quizRules.js bilan bir xil: quizni faollashtirish
 // (isActive: true) uchun kamida shuncha savol bo'lishi shart — uch bosqich:
 // 1-4 (boshlang'ich), 5-8 (o'rta), 9-11 (yuqori).
@@ -43,4 +45,15 @@ export function studentQuestionCount(quiz: {
   const pool = quiz.questionsCount ?? quiz.questions?.length;
   if (pool == null) return undefined;
   return quiz.questionsPerAttempt ? Math.min(quiz.questionsPerAttempt, pool) : pool;
+}
+
+// Shu urinishda o'quvchiga tushgan savollar: test "har o'quvchiga N ta tasodifiy
+// savol" bo'lsa faqat tanlanganlari, aks holda (eski urinishlar ham) testdagi hammasi
+export function getAttemptQuestions(
+  questions: Question[] | null | undefined,
+  attempt: Pick<Attempt, 'questions'>
+): Question[] {
+  const all = questions ?? [];
+  const picked = attempt.questions;
+  return picked?.length ? all.filter((q) => picked.includes(q._id)) : all;
 }

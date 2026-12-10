@@ -45,7 +45,7 @@ import {
   VIOLATION_KIND_LABELS,
 } from '@/hooks/use-quiz-proctoring';
 import { useAuthStore } from '@/store/auth-store';
-import { getAntiCheat, studentQuestionCount } from '@/lib/quiz-rules';
+import { getAntiCheat, getAttemptQuestions, studentQuestionCount } from '@/lib/quiz-rules';
 import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { formatDuration, formatTashkentDateTime } from '@/lib/format';
@@ -510,10 +510,7 @@ export default function TakeQuizPage({ params }: PageProps) {
     // Savollar va variantlar o'quvchiga aralashtirib beriladi (ko'chirmaslik uchun).
     // Javob baribir asl variant indeksi bilan saqlanadi — backend o'zgarmaydi.
     // Test "har o'quvchiga N ta tasodifiy savol" bo'lsa — faqat shu urinishga tushganlari
-    const picked = effectiveAttempt.questions;
-    const attemptQuestions = picked?.length
-      ? questions.filter((q) => picked.includes(q._id))
-      : questions;
+    const attemptQuestions = getAttemptQuestions(questions, effectiveAttempt);
     const ordered = seededShuffle(attemptQuestions, effectiveAttempt._id);
     const answeredCount = ordered.filter((q) => isAnswered(q._id)).length;
     const unansweredCount = ordered.length - answeredCount;

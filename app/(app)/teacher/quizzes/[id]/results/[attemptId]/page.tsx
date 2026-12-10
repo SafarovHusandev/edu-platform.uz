@@ -49,6 +49,7 @@ import {
   useQuizResults,
 } from "@/hooks/use-quizzes";
 import { useAuthStore } from "@/store/auth-store";
+import { getAttemptQuestions } from "@/lib/quiz-rules";
 import { cn } from "@/lib/utils";
 import {
   formatDateTime,
@@ -201,7 +202,7 @@ export default function TeacherAttemptDetailPage({ params }: PageProps) {
     student?.grade?.number != null
       ? `${student.grade.number}${student.grade.letter ? `-${student.grade.letter}` : ""} sinf`
       : null;
-  const questions = quiz.questions ?? [];
+  const questions = getAttemptQuestions(quiz.questions, attempt);
   const answerByQuestion = new Map(attempt.answers.map((a) => [a.question, a]));
   const isPending = attempt.status === "submitted";
   const isExpired = attempt.status === "expired";

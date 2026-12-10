@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { useQuizWithAnswers, usePendingReviews, useReviewOpenEnded } from '@/hooks/use-quizzes';
 import { formatTashkentDateTime, initials } from '@/lib/format';
+import { getAttemptQuestions } from '@/lib/quiz-rules';
 import { cn } from '@/lib/utils';
 import type { Attempt, Question, Quiz, User } from '@/types';
 
@@ -44,9 +45,8 @@ function GradingForm({
   const review = useReviewOpenEnded(entry.quiz._id);
   const { attempt } = entry;
   const student = studentOf(attempt);
-  const openQuestions: Question[] = (quizWithAnswers?.questions ?? []).filter(
-    (q) => q.type === 'open_ended'
-  );
+  const attemptQuestions = getAttemptQuestions(quizWithAnswers?.questions, attempt);
+  const openQuestions: Question[] = attemptQuestions.filter((q) => q.type === 'open_ended');
   const answerOf = (questionId: string) => attempt.answers.find((a) => a.question === questionId);
 
   const [scores, setScores] = useState<Record<string, string>>({});
@@ -110,8 +110,7 @@ function GradingForm({
         </p>
       ) : (
         openQuestions.map((question) => {
-          const order =
-            (quizWithAnswers?.questions ?? []).findIndex((q) => q._id === question._id) + 1;
+          const order = attemptQuestions.findIndex((q) => q._id === question._id) + 1;
           const given = answerOf(question._id)?.givenAnswer;
           return (
             <article

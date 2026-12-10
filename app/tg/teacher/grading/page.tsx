@@ -16,6 +16,7 @@ import {
 import { attemptStudent } from '@/components/tg/tg-quiz-utils';
 import { usePendingReviews, useQuizWithAnswers, useReviewOpenEnded } from '@/hooks/use-quizzes';
 import { haptic } from '@/lib/telegram-webapp';
+import { getAttemptQuestions } from '@/lib/quiz-rules';
 import { cn } from '@/lib/utils';
 import type { Attempt, Question } from '@/types';
 
@@ -53,8 +54,8 @@ function GradingCard({
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
 
-  const allQuestions = quizData?.questions ?? [];
-  const openQuestions: Question[] = allQuestions.filter((q) => q.type === 'open_ended');
+  const attemptQuestions = getAttemptQuestions(quizData?.questions, attempt);
+  const openQuestions: Question[] = attemptQuestions.filter((q) => q.type === 'open_ended');
   const openIds = new Set(openQuestions.map((q) => q._id));
   const autoPoints = attempt.answers
     .filter((a) => !openIds.has(a.question))
@@ -133,7 +134,7 @@ function GradingCard({
         </p>
       ) : (
         openQuestions.map((question) => {
-          const order = allQuestions.findIndex((q) => q._id === question._id) + 1;
+          const order = attemptQuestions.findIndex((q) => q._id === question._id) + 1;
           const given = attempt.answers.find((a) => a.question === question._id)?.givenAnswer;
           const selected = scores[question._id];
           return (

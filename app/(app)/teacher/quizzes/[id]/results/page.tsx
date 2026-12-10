@@ -75,6 +75,7 @@ import {
 } from '@/hooks/use-quizzes';
 import { useAuthStore } from '@/store/auth-store';
 import { formatDateTime, formatDuration, formatTashkentDateTime, initials } from '@/lib/format';
+import { getAttemptQuestions } from '@/lib/quiz-rules';
 import { cn } from '@/lib/utils';
 import {
   exportRowsToExcel,
@@ -1067,7 +1068,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
         <ReviewDialog
           key={reviewingAttempt._id}
           attempt={reviewingAttempt}
-          questions={openEndedQuestions}
+          questions={getAttemptQuestions(openEndedQuestions, reviewingAttempt)}
           isPending={reviewOpenEnded.isPending}
           onOpenChange={(open) => !open && closeReview()}
           onSubmit={(reviewedAnswers) =>

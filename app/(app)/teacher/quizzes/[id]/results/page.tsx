@@ -97,6 +97,11 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'violations', label: 'Oynadan chiqishlar' },
 ];
 
+// Harf bazada turlicha yozilgan bo'lishi mumkin ("v", "V ") — bitta ko'rinishga keltiramiz
+function gradeLetter(student: User | null | undefined): string {
+  return student?.grade?.letter?.trim().toUpperCase() ?? '';
+}
+
 type SortKey = 'name' | 'grade' | 'score' | 'status' | 'startedAt' | 'submittedAt' | 'duration';
 type StatusFilter = 'all' | 'passed' | 'failed' | 'pending' | 'expired';
 
@@ -455,20 +460,37 @@ function ResultsContent({ quizId }: { quizId: string }) {
       .sort((a, b) => (a.student?.name ?? '').localeCompare(b.student?.name ?? '', 'uz'));
   }, [attempts]);
 
-  const availableGrades = useMemo(() => {
-    const grades = new Set<number>();
-    for (const group of studentGroups) {
-      if (group.student?.grade?.number != null) grades.add(group.student.grade.number);
+  // Sinf filtri: butun parallel ("4" -> 4-sinf) va undagi har bir sinf ("4-A", "4-B", ...)
+  const gradeOptions = useMemo(() => {
+    const lettersByGrade = new Map<number, Set<string>>();
+    for (const { student } of studentGroups) {
+      const number = student?.grade?.number;
+      if (number == null) continue;
+      const letters = lettersByGrade.get(number) ?? new Set<string>();
+      const letter = gradeLetter(student);
+      if (letter) letters.add(letter);
+      lettersByGrade.set(number, letters);
     }
-    return Array.from(grades).sort((a, b) => a - b);
+    return Array.from(lettersByGrade.entries())
+      .sort(([a], [b]) => a - b)
+      .flatMap(([number, letters]) => [
+        { value: String(number), label: `${number}-sinf`, nested: false },
+        ...Array.from(letters)
+          .sort((a, b) => a.localeCompare(b, 'uz'))
+          .map((letter) => ({
+            value: `${number}-${letter}`,
+            label: `${number}-${letter}`,
+            nested: true,
+          })),
+      ]);
   }, [studentGroups]);
 
-  const gradeSelectItems = useMemo(
+  const gradeSelectItems = useMemo<Record<string, string>>(
     () => ({
       all: 'Barcha sinflar',
-      ...Object.fromEntries(availableGrades.map((grade) => [String(grade), `${grade}-sinf`])),
+      ...Object.fromEntries(gradeOptions.map(({ value, label }) => [value, label])),
     }),
-    [availableGrades]
+    [gradeOptions]
   );
 
   const filteredGroups = useMemo(() => {
@@ -483,8 +505,11 @@ function ResultsContent({ quizId }: { quizId: string }) {
         if (statusFilter === 'failed' && (hasNoScore(group.latest) || group.latest.passed))
           return false;
       }
-      if (gradeFilter !== 'all' && String(group.student?.grade?.number ?? '') !== gradeFilter)
-        return false;
+      if (gradeFilter !== 'all') {
+        const number = String(group.student?.grade?.number ?? '');
+        if (gradeFilter !== number && gradeFilter !== `${number}-${gradeLetter(group.student)}`)
+          return false;
+      }
       return true;
     });
   }, [studentGroups, search, statusFilter, gradeFilter]);
@@ -507,6 +532,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
           break;
         case 'grade':
           cmp = (a.student?.grade?.number ?? -1) - (b.student?.grade?.number ?? -1);
+          if (cmp === 0) cmp = gradeLetter(a.student).localeCompare(gradeLetter(b.student), 'uz');
           break;
         case 'score':
           cmp = (a.latest.scorePercent ?? -1) - (b.latest.scorePercent ?? -1);
@@ -558,7 +584,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
   // Faylda qaysi filtr qo'llanganini ko'rsatish uchun: O'tdi, 6-sinf, "Ali"
   const exportFileFilter = [
     statusFilter !== 'all' ? STATUS_FILTER_LABELS[statusFilter] : null,
-    gradeFilter !== 'all' ? `${gradeFilter}-sinf` : null,
+    gradeFilter !== 'all' ? (gradeSelectItems[gradeFilter] ?? gradeFilter) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -719,9 +745,9 @@ function ResultsContent({ quizId }: { quizId: string }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Barcha sinflar</SelectItem>
-                  {availableGrades.map((grade) => (
-                    <SelectItem key={grade} value={String(grade)}>
-                      {grade}-sinf
+                  {gradeOptions.map(({ value, label, nested }) => (
+                    <SelectItem key={value} value={value} className={cn(nested && 'pl-6')}>
+                      {label}
                     </SelectItem>
                   ))}
                 </SelectContent>

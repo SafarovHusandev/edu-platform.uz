@@ -346,7 +346,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <nav aria-label="Yo'l" className="text-sm text-muted-foreground">

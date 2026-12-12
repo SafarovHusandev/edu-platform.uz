@@ -142,9 +142,11 @@ function TypingPlayer() {
     },
   });
 
-  const beforeStart = useCountdown(screen === 'race' ? race?.startsAt : null, race?.offset ?? 0) ?? 0;
+  const beforeStart =
+    useCountdown(screen === 'race' ? race?.startsAt : null, race?.offset ?? 0) ?? 0;
   const remaining =
-    useCountdown(screen === 'race' || screen === 'done' ? race?.endsAt : null, race?.offset ?? 0) ?? 0;
+    useCountdown(screen === 'race' || screen === 'done' ? race?.endsAt : null, race?.offset ?? 0) ??
+    0;
 
   function submitPin(e: React.FormEvent) {
     e.preventDefault();
@@ -178,7 +180,7 @@ function TypingPlayer() {
     content = (
       <Centered>
         <Keyboard className="size-14 text-[#FFC62E]" />
-        <h1 className="font-heading text-3xl font-bold">Tez yozish</h1>
+        <h1 className="font-heading text-3xl font-bold">Tez yoz</h1>
         <form onSubmit={submitPin} className="flex w-full max-w-sm flex-col gap-3">
           <label htmlFor="typing-pin" className="text-lg text-white/75">
             Doskadagi PIN kodni kiriting
@@ -247,14 +249,20 @@ function TypingPlayer() {
                 className={cn(
                   'flex aspect-square items-center justify-center rounded-2xl transition-transform active:scale-95',
                   item.bg,
-                  item.key === avatar ? 'scale-105 ring-4 ring-white' : 'opacity-70 hover:opacity-100'
+                  item.key === avatar
+                    ? 'scale-105 ring-4 ring-white'
+                    : 'opacity-70 hover:opacity-100'
                 )}
               >
                 <AvatarArt avatarKey={item.key} className="size-[82%]" />
               </button>
             ))}
           </div>
-          <button type="submit" className={bigButton} disabled={joining || connection !== 'connected'}>
+          <button
+            type="submit"
+            className={bigButton}
+            disabled={joining || connection !== 'connected'}
+          >
             {joining ? <Loader2 className="size-6 animate-spin" /> : <Check className="size-6" />}
             Qo&apos;shilish
           </button>

@@ -2,7 +2,17 @@
 
 import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, Flag, Loader2, Play, RotateCcw, Shuffle, Users, WifiOff, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Flag,
+  Loader2,
+  Play,
+  RotateCcw,
+  Shuffle,
+  Users,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { useCountdown } from '@/components/live-quiz/board-views';
@@ -71,11 +81,12 @@ function Setup({
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <h1 className="font-heading text-[clamp(1.75rem,3vw,3rem)] font-bold">Tez yozish</h1>
+      <h1 className="font-heading text-[clamp(1.75rem,3vw,3rem)] font-bold">Tez yoz</h1>
       <div className="grid gap-6 lg:grid-cols-[auto_1fr]">
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-white/10 p-6 text-center">
           <p className="text-lg text-white/80">
-            Oching: <strong className="text-white">{frontend.replace(/^https?:\/\//, '')}/typing</strong>
+            Oching:{' '}
+            <strong className="text-white">{frontend.replace(/^https?:\/\//, '')}/typing</strong>
           </p>
           <p className="rounded-2xl bg-white px-6 py-2 font-heading text-[clamp(3rem,5vw,5rem)] font-bold leading-none text-[#141B3D] tabular-nums">
             {pin.slice(0, 3)} {pin.slice(3)}
@@ -123,8 +134,8 @@ function Setup({
           />
           <p className={cn('text-base', textOk ? 'text-white/65' : 'font-semibold text-[#FF8592]')}>
             {length} / {TYPING_LIMITS.textMax} belgi
-            {length < TYPING_LIMITS.textMin && ` — kamida ${TYPING_LIMITS.textMin} ta bo'lsin`}. Matnni
-            o&apos;zingiz tahrirlashingiz mumkin.
+            {length < TYPING_LIMITS.textMin && ` — kamida ${TYPING_LIMITS.textMin} ta bo'lsin`}.
+            Matnni o&apos;zingiz tahrirlashingiz mumkin.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span className="w-20 text-white/70">Vaqt</span>
@@ -154,12 +165,15 @@ function Setup({
           disabled={busy || !textOk || players.length === 0}
           onClick={onStart}
         >
-          {busy ? <Loader2 className="size-8 animate-spin" /> : <Play className="size-8" />} Boshlash
+          {busy ? <Loader2 className="size-8 animate-spin" /> : <Play className="size-8" />}{' '}
+          Boshlash
         </button>
       </div>
 
       {players.length === 0 ? (
-        <p className="text-center text-2xl text-white/60">O&apos;quvchilar qo&apos;shilishini kuting…</p>
+        <p className="text-center text-2xl text-white/60">
+          O&apos;quvchilar qo&apos;shilishini kuting…
+        </p>
       ) : (
         <ul className="flex flex-wrap justify-center gap-3" aria-label="Qo'shilgan ishtirokchilar">
           {players.map((player) => (
@@ -226,7 +240,11 @@ function Lanes({ standings }: { standings: TypingStanding[] }) {
               )}
             >
               <span className="w-9 shrink-0 text-center font-heading text-2xl font-bold tabular-nums">
-                {s.rank <= 3 && s.progress > 0 ? <RankMedal rank={s.rank} className="size-9" /> : s.rank}
+                {s.rank <= 3 && s.progress > 0 ? (
+                  <RankMedal rank={s.rank} className="size-9" />
+                ) : (
+                  s.rank
+                )}
               </span>
               <PlayerAvatar avatar={s.avatar} className="size-11" />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -413,7 +431,11 @@ export default function TypingBoardPage() {
                 {formatClock(remaining)}
               </span>
             ) : (
-              <button type="button" className={boardButton('success')} onClick={() => setView('setup')}>
+              <button
+                type="button"
+                className={boardButton('success')}
+                onClick={() => setView('setup')}
+              >
                 <RotateCcw className="size-6" /> Yana poyga
               </button>
             )}

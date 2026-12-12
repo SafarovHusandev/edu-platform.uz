@@ -90,13 +90,9 @@ export function useChildAttempts(studentId: string, page: number, limit = 10) {
   return useQuery({
     queryKey: ['parents', 'child', studentId, 'attempts', page, limit],
     placeholderData: keepPreviousData,
-    queryFn: async (): Promise<Paginated<ChildAttempt>> => {
-      const res = await api.get<{
-        attempts: ChildAttempt[];
-        meta: { total: number; page: number; limit: number; totalPages: number };
-      }>(`/parents/children/${studentId}/attempts`, { page, limit });
-      return { items: res.attempts, ...res.meta };
-    },
+    // api-client { attempts, meta } javobini o'zi Paginated'ga ({ items, total, ... }) aylantiradi
+    queryFn: () =>
+      api.get<Paginated<ChildAttempt>>(`/parents/children/${studentId}/attempts`, { page, limit }),
   });
 }
 

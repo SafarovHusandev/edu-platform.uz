@@ -16,6 +16,8 @@ export type LiveCall = <T = Record<string, unknown>>(
 type Handlers = Record<string, (data: never) => void>;
 
 interface Options {
+  // Socket.IO namespace — standart: jonli viktorina
+  url?: string;
   // false bo'lsa ulanmaydi (masalan, ishtirokchi hali PIN kiritmagan)
   enabled?: boolean;
   // Har bir `connect` da (birinchi ham, qayta ulanish ham) chaqiriladi —
@@ -30,7 +32,7 @@ const ACK_TIMEOUT_MS = 10_000;
 // Jonli viktorina socket'i: ulanish, avtomatik qayta ulanish, ack'ni Promise'ga
 // o'rash va unmount bo'lganda uzish. Token har ulanishda cookie'dan qayta olinadi
 // (login qilmagan ishtirokchi uchun auth bo'sh).
-export function useLiveSocket({ enabled = true, onConnect, handlers }: Options) {
+export function useLiveSocket({ url = LIVE_SOCKET_URL, enabled = true, onConnect, handlers }: Options) {
   const socketRef = useRef<Socket | null>(null);
   const handlersRef = useRef(handlers);
   const onConnectRef = useRef(onConnect);
@@ -59,7 +61,7 @@ export function useLiveSocket({ enabled = true, onConnect, handlers }: Options) 
 
   useEffect(() => {
     if (!enabled) return;
-    const socket = io(LIVE_SOCKET_URL, {
+    const socket = io(url, {
       auth: (cb) => {
         const token = getTokenCookie();
         cb(token ? { token } : {});
@@ -89,7 +91,7 @@ export function useLiveSocket({ enabled = true, onConnect, handlers }: Options) 
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [enabled, call]);
+  }, [url, enabled, call]);
 
   // Ataylab uzish (masalan, o'quvchi chiqarilganda qayta ulanmasin)
   const disconnect = useCallback(() => {

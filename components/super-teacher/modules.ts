@@ -1,4 +1,4 @@
-import { Brain, Presentation, Shuffle, Timer, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { Brain, Keyboard, Presentation, Shuffle, Timer, Trophy, Users, type LucideIcon } from 'lucide-react';
 import type { Role } from '@/types';
 
 // Super-ustoz bo'limiga kira oladigan rollar (proxy.ts bilan bir xil)
@@ -39,6 +39,14 @@ export const SUPER_TEACHER_MODULES: SuperTeacherModule[] = [
     description: "Jamoalar bahsi: savol, vaqt va hisob — barchasi doskada",
     icon: Brain,
     path: '/super-teacher/zakovat',
+    status: 'ready',
+  },
+  {
+    key: 'typing',
+    title: 'Tez yozish',
+    description: "O'quvchilar poygasi: kim to'g'ri va tez yozayotgani doskada jonli ko'rinadi",
+    icon: Keyboard,
+    path: '/super-teacher/typing',
     status: 'ready',
   },
   {

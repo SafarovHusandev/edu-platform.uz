@@ -24,6 +24,8 @@ const PUBLIC_PATHS = [
   "/maxfiylik-siyosati",
   // Jonli viktorina ishtirokchisi — akkaunt shart emas
   "/live",
+  // Tez yozish bahsi ishtirokchisi — akkaunt shart emas
+  "/typing",
   // Telegram Mini App: sessiya yo'qolsa /login'ga emas, TgShell'ning o'z
   // "qayta kirish" ekraniga tushadi (initData orqali)
   "/tg",

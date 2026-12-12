@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, GraduationCap, Presentation, Eye, EyeOff } from 'lucide-react';
+import { Loader2, GraduationCap, Presentation, Eye, EyeOff, HeartHandshake } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
@@ -35,6 +35,7 @@ const GRADE_LETTERS = ['A', 'B', 'V', 'D', 'E', 'F'];
 const ROLE_OPTIONS = [
   { value: 'student', label: "O'quvchi", hint: 'Darslar va testlar', icon: GraduationCap },
   { value: 'teacher', label: "O'qituvchi", hint: 'Kurs va test yaratish', icon: Presentation },
+  { value: 'parent', label: 'Ota-ona', hint: 'Farzand natijalari', icon: HeartHandshake },
 ] as const;
 
 const schema = z
@@ -45,7 +46,7 @@ const schema = z
       .length(9, { error: "Telefon raqamni to'liq kiriting" })
       .regex(/^[0-9]{9}$/, { error: "Faqat raqamlardan iborat bo'lsin" }),
     password: z.string().min(6, { error: 'Kamida 6 ta belgi' }),
-    role: z.enum(['student', 'teacher']),
+    role: z.enum(['student', 'teacher', 'parent']),
     gradeNumber: z.string().optional(),
     gradeLetter: z.string().optional(),
   })
@@ -117,7 +118,7 @@ export default function RegisterPage() {
               <FormItem>
                 <FormLabel>Kim sifatida qo&apos;shilasiz?</FormLabel>
                 <FormControl>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {ROLE_OPTIONS.map((option) => {
                       const selected = field.value === option.value;
                       return (
@@ -127,7 +128,7 @@ export default function RegisterPage() {
                           aria-pressed={selected}
                           onClick={() => field.onChange(option.value)}
                           className={cn(
-                            'flex items-center gap-3 rounded-[14px] border-[1.5px] p-3 text-left transition-colors',
+                            'flex flex-col items-center gap-2 rounded-[14px] border-[1.5px] p-3 text-center transition-colors',
                             selected
                               ? 'border-primary bg-primary-soft'
                               : 'border-border bg-card hover:bg-muted'
@@ -144,7 +145,7 @@ export default function RegisterPage() {
                             <option.icon className="size-4.5" />
                           </span>
                           <span className="min-w-0">
-                            <span className="block font-semibold">{option.label}</span>
+                            <span className="block text-sm font-semibold">{option.label}</span>
                             <span className="block text-xs text-muted-foreground">
                               {option.hint}
                             </span>
@@ -215,6 +216,13 @@ export default function RegisterPage() {
               </FormItem>
             )}
           />
+
+          {role === 'parent' && (
+            <p className="rounded-[14px] bg-primary-soft p-3 text-sm text-secondary-foreground">
+              Hisobingiz tasdiqlangach, farzandingiz profilidagi 6 belgili kodni kiritib uni
+              ulaysiz. Kodni maktab administratori orqali ham ulatish mumkin.
+            </p>
+          )}
 
           {role === 'student' && (
             <div className="grid grid-cols-2 gap-3">

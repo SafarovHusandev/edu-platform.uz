@@ -17,6 +17,7 @@ import type { Role } from '@/types';
 const BRAND_LABEL: Record<Role, string> = {
   student: 'Edu Platform',
   teacher: "O'qituvchi",
+  parent: 'Ota-ona',
   admin: 'Admin',
   superadmin: 'Admin',
 };

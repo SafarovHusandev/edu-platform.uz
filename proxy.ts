@@ -12,6 +12,7 @@ const PROTECTED_PREFIXES = [
   "/teacher",
   "/admin",
   "/super-teacher",
+  "/parent",
 ]
 const ROLE_PREFIXES: Record<string, string[]> = {
   // Teachers can browse the rewards catalog, but redemption stays student-only
@@ -26,6 +27,8 @@ const ROLE_PREFIXES: Record<string, string[]> = {
   "/admin": ["admin", "superadmin"],
   // Super-ustoz (doska asboblari). Ishtirokchi sahifasi /live — public.
   "/super-teacher": ["teacher", "admin", "superadmin"],
+  // Ota-ona: faqat o'z farzandlarining natijalari (backend ham tekshiradi)
+  "/parent": ["parent"],
 }
 
 export function proxy(request: NextRequest) {

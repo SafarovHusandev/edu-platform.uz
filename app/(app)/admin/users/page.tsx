@@ -88,7 +88,7 @@ import { cn } from '@/lib/utils';
 import type { Role, Tarif, User } from '@/types';
 
 const PAGE_SIZE = 15;
-const ROLES: Role[] = ['student', 'teacher', 'admin', 'superadmin'];
+const ROLES: Role[] = ['student', 'teacher', 'parent', 'admin', 'superadmin'];
 const TARIFS: Tarif[] = ['standart', 'premium'];
 const TARIF_LABELS: Record<Tarif, string> = { standart: 'Standart', premium: 'Premium' };
 const GRADE_NUMBERS = Array.from({ length: 11 }, (_, i) => String(i + 1));

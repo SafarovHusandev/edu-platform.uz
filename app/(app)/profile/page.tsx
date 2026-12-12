@@ -50,6 +50,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { StudentParentCodeCard } from '@/components/parents/student-parent-code-card';
 import { useAuthStore } from '@/store/auth-store';
 import {
   useChangePassword,
@@ -483,7 +484,9 @@ export default function ProfilePage() {
                 <span className="text-sm text-muted-foreground">
                   {telegramState === 'timeout'
                     ? "Ulanmadi, qayta urinib ko'ring."
-                    : "Ulasangiz, to'lov, test natijasi va mukofot xabarlari Telegram botga ham keladi."}
+                    : user.role === 'parent'
+                      ? "Ulasangiz, farzandingizning test natijalari va haftalik hisobot Telegram botga keladi."
+                      : "Ulasangiz, to'lov, test natijasi va mukofot xabarlari Telegram botga ham keladi."}
                 </span>
                 <Button
                   className="w-full"
@@ -500,6 +503,8 @@ export default function ProfilePage() {
               </>
             )}
           </section>
+
+          {isStudent && <StudentParentCodeCard />}
 
           <button
             type="button"

@@ -58,6 +58,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { UserHistoryTabs } from '@/components/admin/user-history-tabs';
+import { AdminParentLinks } from '@/components/parents/admin-parent-links';
 import {
   useAdminDeleteAvatar,
   useAdminUploadAvatar,
@@ -83,7 +84,7 @@ import { ROLE_LABELS } from '@/lib/roles';
 import { useAuthStore } from '@/store/auth-store';
 import type { Role, Tarif, User } from '@/types';
 
-const ROLES: Role[] = ['student', 'teacher', 'admin', 'superadmin'];
+const ROLES: Role[] = ['student', 'teacher', 'parent', 'admin', 'superadmin'];
 const TARIFS: Tarif[] = ['standart', 'premium'];
 const TARIF_LABELS: Record<Tarif, string> = { standart: 'Standart', premium: 'Premium' };
 const GRADE_NUMBERS = Array.from({ length: 11 }, (_, i) => String(i + 1));
@@ -555,6 +556,10 @@ export default function AdminUserDetailPage({ params }: { params: Promise<{ id: 
                   <p className="rounded-[20px] border border-border bg-card p-5 text-muted-foreground">
                     Foydalanuvchi ma&apos;lumotlarini faqat bosh admin tahrirlay oladi.
                   </p>
+                )}
+
+                {(user.role === 'student' || user.role === 'parent') && (
+                  <AdminParentLinks user={user} />
                 )}
 
                 {isSuperadmin && (

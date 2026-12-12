@@ -9,6 +9,7 @@ import {
   Crown,
   FolderTree,
   Gift,
+  HeartHandshake,
   GraduationCap,
   House,
   Inbox,
@@ -32,6 +33,7 @@ import {
 export const ROLE_LABELS: Record<Role, string> = {
   student: "O'quvchi",
   teacher: "O'qituvchi",
+  parent: 'Ota-ona',
   admin: 'Administrator',
   superadmin: 'Bosh administrator',
 };
@@ -39,6 +41,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_HOME: Record<Role, string> = {
   student: '/student',
   teacher: '/teacher',
+  parent: '/parent',
   admin: '/admin',
   superadmin: '/admin',
 };
@@ -160,11 +163,23 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
       ],
     },
   ],
+  parent: [
+    {
+      items: [{ label: 'Farzandlarim', href: '/parent', icon: HeartHandshake }],
+    },
+    {
+      label: 'Hisob',
+      items: [
+        { label: 'Bildirishnomalar', href: '/notifications', icon: Bell, badge: 'notifications' },
+        { label: 'Profil', href: '/profile', icon: CircleUserRound },
+      ],
+    },
+  ],
   admin: ADMIN_NAV,
   superadmin: ADMIN_NAV,
 };
 
-// Mobil pastki menyu (o'quvchi va o'qituvchi). Admin uchun faqat yon panel.
+// Mobil pastki menyu (o'quvchi, o'qituvchi va ota-ona). Admin uchun faqat yon panel.
 export const MOBILE_NAV: Partial<Record<Role, NavItem[]>> = {
   student: [
     { label: 'Asosiy', href: '/student', icon: House, exact: true },
@@ -184,6 +199,11 @@ export const MOBILE_NAV: Partial<Record<Role, NavItem[]>> = {
     },
     { label: 'Baholash', href: '/teacher/grading', icon: PenLine, badge: 'pendingReviews' },
     { label: 'Kurslar', href: '/teacher/courses', icon: GraduationCap },
+    { label: 'Profil', href: '/profile', icon: CircleUserRound },
+  ],
+  parent: [
+    { label: 'Farzandlar', href: '/parent', icon: HeartHandshake },
+    { label: 'Xabarlar', href: '/notifications', icon: Bell, badge: 'notifications' },
     { label: 'Profil', href: '/profile', icon: CircleUserRound },
   ],
 };

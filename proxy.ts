@@ -41,7 +41,8 @@ export function proxy(request: NextRequest) {
 
   if (isProtected && !token) {
     const url = new URL("/login", request.url)
-    url.searchParams.set("redirect", pathname)
+    // Query ham saqlanadi: masalan /parent?code=XXXXXX havolasi logindan keyin ham ishlaydi
+    url.searchParams.set("redirect", pathname + request.nextUrl.search)
     return NextResponse.redirect(url)
   }
 

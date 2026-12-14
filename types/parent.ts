@@ -88,3 +88,42 @@ export interface ParentLinkRecord {
   linkedBy: { _id: string; name: string; role: string } | null;
   createdAt: string;
 }
+
+// Ota-onaga ko'rinadigan olmos harakati (admin izohi va kim qilgani yo'q)
+export type ChildDiamondSource =
+  | 'quiz'
+  | 'lesson'
+  | 'spin'
+  | 'live_quiz'
+  | 'reward'
+  | 'reward_refund'
+  | 'attempt_revoked'
+  | 'admin_adjust';
+
+export interface ChildDiamondEntry {
+  _id: string;
+  amount: number;
+  type: 'earn' | 'spend';
+  source: ChildDiamondSource;
+  title: string | null;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export interface ChildDiamondSummary {
+  totalEarned: number;
+  totalSpent: number;
+  balance: number;
+}
+
+export interface ChildRedemption {
+  _id: string;
+  reward: { _id: string; title: string; image: string | null } | null;
+  diamondsSpent: number;
+  status: 'pending' | 'approved' | 'rejected' | 'delivered';
+  rejectReason: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  deliveredAt: string | null;
+  rejectedAt: string | null;
+}

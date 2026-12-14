@@ -1,36 +1,52 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, HeartHandshake, Link2, Loader2, Send } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, Flame, HeartHandshake, Link2, Loader2, Send } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/error-state';
 import { DashboardGreeting, StatusPill } from '@/components/dashboard/dashboard-ui';
 import { gradeText, scoreTone } from '@/components/parents/child-ui';
+import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { RecentNotifications } from '@/components/dashboard/recent-notifications';
 import { useLinkChild, useMyChildren } from '@/hooks/use-parents';
 import { useAuthStore } from '@/store/auth-store';
 import { resolveAssetUrl } from '@/lib/config';
-import { formatRelativeTime, initials } from '@/lib/format';
+import { formatNumber, formatRelativeTime, initials } from '@/lib/format';
 import type { ParentChildItem } from '@/types/parent';
 
 const CODE_LENGTH = 6;
 
 function LinkChildCard({ compact }: { compact?: boolean }) {
-  const [code, setCode] = useState('');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // Farzand ulashgan havola / QR: /parent?code=XXXXXX — kod tayyor to'ldiriladi
+  const fromLink = searchParams.get('code') ?? '';
+  const [code, setCode] = useState(fromLink);
   const linkChild = useLinkChild();
   const normalized = code.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, CODE_LENGTH);
+  const prefilled = !!fromLink && normalized.length === CODE_LENGTH;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (normalized.length !== CODE_LENGTH) return;
-    linkChild.mutate(normalized, { onSuccess: () => setCode('') });
+    linkChild.mutate(normalized, {
+      onSuccess: () => {
+        setCode('');
+        if (fromLink) router.replace('/parent');
+      },
+    });
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-5">
+    <section
+      className={`flex flex-col gap-3 rounded-[20px] border bg-card p-5 ${
+        prefilled ? 'border-primary ring-4 ring-primary/15' : 'border-border'
+      }`}
+    >
       <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <Link2 className="size-5" />
@@ -38,7 +54,9 @@ function LinkChildCard({ compact }: { compact?: boolean }) {
         <div className="min-w-0">
           <h2 className="font-bold">{compact ? 'Yana farzand ulash' : 'Farzandingizni ulang'}</h2>
           <p className="text-sm text-muted-foreground">
-            Farzandingiz profilida &laquo;Ota-ona kodi&raquo; bo&apos;limidan 6 belgili kod oladi.
+            {prefilled
+              ? "Farzandingiz yuborgan kod to'ldirildi — «Ulash» tugmasini bosing."
+              : <>Farzandingiz profilida &laquo;Ota-ona kodi&raquo; bo&apos;limidan 6 belgili kod oladi.</>}
           </p>
         </div>
       </div>
@@ -94,6 +112,18 @@ function ChildCard({ item }: { item: ParentChildItem }) {
             ]
               .filter(Boolean)
               .join(' · ')}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5">
+            <StatusPill tone="primary" className="text-xs">
+              <DiamondIcon className="size-3.5" />
+              {formatNumber(child.diamonds ?? 0)} olmos
+            </StatusPill>
+            {(child.streakCount ?? 0) > 0 && (
+              <StatusPill tone="warning" className="text-xs">
+                <Flame className="size-3.5" />
+                {child.streakCount} kun
+              </StatusPill>
+            )}
           </p>
         </div>
         <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
@@ -191,7 +221,9 @@ export default function ParentHomePage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <LinkChildCard compact={!!children?.length} />
+          <Suspense>
+            <LinkChildCard compact={!!children?.length} />
+          </Suspense>
           <RecentNotifications />
         </div>
       </div>

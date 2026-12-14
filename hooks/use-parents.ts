@@ -6,6 +6,9 @@ import { api, ApiError } from '@/lib/api-client';
 import type { Paginated } from '@/types';
 import type {
   ChildAttempt,
+  ChildDiamondEntry,
+  ChildDiamondSummary,
+  ChildRedemption,
   ChildSummary,
   LinkedParent,
   ParentChildItem,
@@ -93,6 +96,31 @@ export function useChildAttempts(studentId: string, page: number, limit = 10) {
     // api-client { attempts, meta } javobini o'zi Paginated'ga ({ items, total, ... }) aylantiradi
     queryFn: () =>
       api.get<Paginated<ChildAttempt>>(`/parents/children/${studentId}/attempts`, { page, limit }),
+  });
+}
+
+export function useChildDiamonds(studentId: string, page: number, limit = 8) {
+  return useQuery({
+    queryKey: ['parents', 'child', studentId, 'diamonds', page, limit],
+    placeholderData: keepPreviousData,
+    // { history, summary, meta } → Paginated + summary (api-client saqlaydi)
+    queryFn: () =>
+      api.get<Paginated<ChildDiamondEntry> & { summary: ChildDiamondSummary }>(
+        `/parents/children/${studentId}/diamonds`,
+        { page, limit }
+      ),
+  });
+}
+
+export function useChildRewards(studentId: string, page: number, limit = 8) {
+  return useQuery({
+    queryKey: ['parents', 'child', studentId, 'rewards', page, limit],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      api.get<Paginated<ChildRedemption>>(`/parents/children/${studentId}/rewards`, {
+        page,
+        limit,
+      }),
   });
 }
 

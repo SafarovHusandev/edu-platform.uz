@@ -1,10 +1,32 @@
 'use client';
 
-import { Copy, HeartHandshake, Loader2, RefreshCw } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  Copy,
+  HeartHandshake,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Send,
+  Share2,
+  Smartphone,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useMyParentCode, useMyParents, useRegenerateParentCode } from '@/hooks/use-parents';
 import { formatDate } from '@/lib/format';
+
+// Ota-ona shu havolani ochsa (yoki QR'ni skanerlasa) kod avtomatik to'ldiriladi
+function parentLinkUrl(code: string) {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}/parent?code=${encodeURIComponent(code)}`;
+}
 
 // O'quvchi profilida: ota-onaga beriladigan bir martalik kod va ulangan ota-onalar ro'yxati
 export function StudentParentCodeCard() {
@@ -19,6 +41,33 @@ export function StudentParentCodeCard() {
       toast.success('Kod nusxalandi');
     } catch {
       toast.error("Nusxalab bo'lmadi");
+    }
+  }
+
+  // Telefon ulashish menyusi (Android/iOS) bormi — faqat brauzerda aniqlanadi
+  // (menyu faqat ochilganda, brauzerda chiziladi — hydration muammosi yo'q)
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const shareUrl = code ? parentLinkUrl(code.code) : '';
+  const shareText = code
+    ? `Natijalarimni kuzatish uchun havolani oching yoki kodni kiriting: ${code.code}`
+    : '';
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+      toast.success('Havola nusxalandi');
+    } catch {
+      toast.error("Nusxalab bo'lmadi");
+    }
+  }
+
+  async function nativeShare() {
+    try {
+      await navigator.share({ title: 'Ota-ona kodi', text: shareText, url: shareUrl });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      toast.error("Ulashib bo'lmadi — havolani nusxalab yuboring");
     }
   }
 
@@ -40,15 +89,62 @@ export function StudentParentCodeCard() {
         <div className="h-16 animate-pulse rounded-xl bg-muted" />
       ) : code ? (
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={copy}
-            className="flex items-center justify-center gap-3 rounded-xl border border-dashed border-primary/50 bg-primary-soft py-3 font-mono text-2xl font-bold tracking-[0.3em] text-primary transition-colors hover:bg-primary-soft/70"
-            aria-label="Kodni nusxalash"
-          >
-            {code.code}
-            <Copy className="size-4" />
-          </button>
+          {/* Asosiy yo'l: ota-ona QR'ni skanerlaydi */}
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-white p-4">
+            <QRCodeSVG value={parentLinkUrl(code.code)} size={184} level="M" />
+            <p className="text-center text-xs text-neutral-600">
+              Ota-onangiz telefon kamerasi bilan skanerlasin
+            </p>
+          </div>
+
+          {/* Zaxira: kodni qo'lda kiritish */}
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">yoki kod:</span>
+            <button
+              type="button"
+              onClick={copy}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary-soft py-2 font-mono text-lg font-bold tracking-[0.25em] text-primary transition-colors hover:bg-primary-soft/70"
+              aria-label="Kodni nusxalash"
+            >
+              {code.code}
+              <Copy className="size-3.5" />
+            </button>
+          </div>
+
+          <div>
+            <DropdownMenu>
+              <DropdownMenuTrigger className={buttonVariants({ className: 'w-full' })}>
+                <Share2 className="size-4" />
+                Ulashish
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" sideOffset={6} className="w-56 p-1.5">
+                <DropdownMenuItem
+                  render={
+                    <a
+                      href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    />
+                  }
+                  className="gap-2.5 px-2 py-2"
+                >
+                  <Send className="size-4" />
+                  Telegram orqali
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={copyLink} className="gap-2.5 px-2 py-2">
+                  <Link2 className="size-4" />
+                  Havolani nusxalash
+                </DropdownMenuItem>
+                {canNativeShare && (
+                  <DropdownMenuItem onClick={nativeShare} className="gap-2.5 px-2 py-2">
+                    <Smartphone className="size-4" />
+                    Boshqa ilovalar
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
           <p className="text-center text-xs text-muted-foreground">
             Bir martalik · {formatDate(code.expiresAt)} gacha amal qiladi
           </p>
@@ -60,8 +156,9 @@ export function StudentParentCodeCard() {
       )}
 
       <Button
-        variant={code ? 'outline' : 'default'}
-        className="w-full"
+        variant={code ? 'ghost' : 'default'}
+        size={code ? 'sm' : 'default'}
+        className={code ? 'self-center text-muted-foreground' : 'w-full'}
         onClick={() => regenerate.mutate()}
         disabled={regenerate.isPending}
       >

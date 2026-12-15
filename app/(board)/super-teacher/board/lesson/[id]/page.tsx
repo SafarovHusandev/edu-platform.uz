@@ -19,7 +19,9 @@ import { useBoardSound } from '@/components/super-teacher/sound-toggle';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { LessonBackdrop, SlideView } from '@/components/board-lesson/slide-view';
 import { ExerciseView, StarRow, type ExerciseOutcome } from '@/components/board-lesson/exercise-view';
-import { useBoardLesson } from '@/hooks/use-board-lessons';
+import { usePresentBoardLesson } from '@/hooks/use-board-lessons';
+import { isPremiumRequired } from '@/hooks/use-tool-usage';
+import { BoardPremiumRequired } from '@/components/super-teacher/premium-required';
 import { ApiError } from '@/lib/api-client';
 import { lessonTheme } from '@/lib/board-lesson';
 import { sounds } from '@/lib/class-roster';
@@ -535,13 +537,21 @@ function FinishScreen({
 
 export default function BoardLessonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { data: lesson, isLoading, isError, error, refetch } = useBoardLesson(id);
+  const { data: lesson, isLoading, isError, error, refetch } = usePresentBoardLesson(id);
 
   if (isLoading) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-[#141B3D]">
         <Loader2 className="size-12 animate-spin text-white" />
       </div>
+    );
+  }
+
+  if (isPremiumRequired(error)) {
+    return (
+      <BoardLayout exitHref={LIST_HREF}>
+        <BoardPremiumRequired message={error.message} backHref={LIST_HREF} />
+      </BoardLayout>
     );
   }
 

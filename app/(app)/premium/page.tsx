@@ -22,7 +22,11 @@ const POPULAR_PLAN: PremiumPlanKey = '180d';
 
 const BENEFITS: Record<string, string[]> = {
   student: ['1.5x olmos', 'Premium mukofotlar', '3x baraban'],
-  teacher: ["Testlarda to'liq urinishlar soni", "Testlarda to'liq vaqt limiti"],
+  teacher: [
+    'Super-ustoz asboblari cheklovsiz',
+    "Testlarda to'liq urinishlar soni",
+    "Testlarda to'liq vaqt limiti",
+  ],
 };
 
 type PayMethod = 'card' | 'balance';

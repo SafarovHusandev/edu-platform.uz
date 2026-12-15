@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { BoardSharesLink } from '@/components/super-teacher/board-shares';
+import { ToolUsageBadge } from '@/components/super-teacher/premium-required';
 import { SUPER_TEACHER_MODULES, type SuperTeacherModule } from '@/components/super-teacher/modules';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +26,7 @@ function ModuleCardBody({ module }: { module: SuperTeacherModule }) {
               Tez kunda
             </span>
           )}
+          {ready && module.usageTool && <ToolUsageBadge tool={module.usageTool} />}
         </span>
         <span className="text-[15px] leading-snug text-muted-foreground">{module.description}</span>
       </span>

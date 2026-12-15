@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
+import { isPremiumRequired, TOOL_USAGE_KEY } from '@/hooks/use-tool-usage';
+import { notifyPremiumRequired } from '@/components/super-teacher/premium-required';
 import type { Paginated } from '@/types';
 import type {
   LiveImportResult,
@@ -99,10 +101,16 @@ export function useImportLiveQuiz() {
 }
 
 export function useStartLiveSession() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) =>
       (await api.post<{ session: LiveSessionCreated }>(`/live-quizzes/${id}/sessions`)).session,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TOOL_USAGE_KEY }),
     onError: (error) => {
+      if (isPremiumRequired(error)) {
+        notifyPremiumRequired(error.message);
+        return;
+      }
       if (error instanceof ApiError && error.status === 400) {
         toast.error("Avval savol qo'shing");
         return;

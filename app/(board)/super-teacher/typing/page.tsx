@@ -13,11 +13,14 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Confetti, type ConfettiHandle } from '@/components/board-lesson/confetti';
 import { useCountdown } from '@/components/live-quiz/board-views';
 import { PlayerAvatar } from '@/components/live-quiz/player-avatars';
 import { BoardLayout, boardButton } from '@/components/super-teacher/board-layout';
+import { BoardPremiumRequired } from '@/components/super-teacher/premium-required';
+import { TOOL_USAGE_KEY } from '@/hooks/use-tool-usage';
 import { RankMedal } from '@/components/ui/rank-medal';
 import { useLiveSocket, type LiveCall } from '@/hooks/use-live-socket';
 import { getFrontendUrl } from '@/lib/config';
@@ -290,6 +293,9 @@ function Lanes({ standings }: { standings: TypingStanding[] }) {
 export default function TypingBoardPage() {
   const [pin, setPin] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
+  // Standart tarifda oylik bepul limit tugagan (host:open → PREMIUM_REQUIRED)
+  const [premiumMessage, setPremiumMessage] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [view, setView] = useState<'setup' | 'running' | 'finished'>('setup');
   const [players, setPlayers] = useState<TypingPlayer[]>([]);
   const [race, setRace] = useState<(TypingRaceInfo & { offset: number }) | null>(null);
@@ -308,10 +314,12 @@ export default function TypingBoardPage() {
     const res = await call<{ game?: TypingHostSnapshot }>('host:open');
     if (!res.ok || !res.game) {
       if (res.code === 'UNAUTHORIZED') setFatal(liveErrorMessage(res.code));
+      else if (res.code === 'PREMIUM_REQUIRED') setPremiumMessage(res.message ?? '');
       else toast.error(liveErrorMessage(res.code, res.message));
       return;
     }
     const { game } = res;
+    queryClient.invalidateQueries({ queryKey: TOOL_USAGE_KEY });
     setPin(game.pin);
     setPlayers(game.players);
     if (game.race) showRace(game.race, game.standings);
@@ -382,7 +390,9 @@ export default function TypingBoardPage() {
       )}
       <Confetti ref={confettiRef} />
 
-      {fatal ? (
+      {premiumMessage !== null ? (
+        <BoardPremiumRequired message={premiumMessage} backHref={HUB_HREF} />
+      ) : fatal ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
           <AlertTriangle className="size-20 text-[#FFC62E]" />
           <p className="text-3xl font-bold">{fatal}</p>

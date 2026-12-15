@@ -20,6 +20,8 @@ export interface SuperTeacherModule {
   icon: LucideIcon;
   path?: string;
   status: 'ready' | 'soon';
+  // Standart tarifda oylik limitli asbob (GET /tool-usage kaliti)
+  usageTool?: 'live_quiz' | 'typing_race' | 'board_lesson';
 }
 
 // Yangi modul qo'shish: shu massivga yozuv + app/(app)/super-teacher/<modul> route
@@ -33,6 +35,7 @@ export const SUPER_TEACHER_MODULES: SuperTeacherModule[] = [
     icon: Presentation,
     path: '/super-teacher/lessons',
     status: 'ready',
+    usageTool: 'board_lesson',
   },
   {
     key: 'live-quiz',
@@ -41,6 +44,7 @@ export const SUPER_TEACHER_MODULES: SuperTeacherModule[] = [
     icon: Trophy,
     path: '/super-teacher/live-quiz',
     status: 'ready',
+    usageTool: 'live_quiz',
   },
   {
     key: 'zakovat',
@@ -57,6 +61,7 @@ export const SUPER_TEACHER_MODULES: SuperTeacherModule[] = [
     icon: Keyboard,
     path: '/super-teacher/typing',
     status: 'ready',
+    usageTool: 'typing_race',
   },
   {
     key: 'random-picker',

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
+import { TOOL_USAGE_KEY } from '@/hooks/use-tool-usage';
 import type { Paginated } from '@/types';
 import type {
   BoardLesson,
@@ -51,6 +52,24 @@ export function useBoardLesson(id: string | undefined, options: { editing?: bool
     enabled: !!id,
     // Muharrir ochiq turganda fon rejimida qayta yuklanib, tahrirni bosib ketmasin
     refetchOnWindowFocus: !options.editing,
+  });
+}
+
+// Doskada ko'rsatish: GET bilan bir xil dars, lekin Super-ustoz oylik limitidan bittasini
+// yechadi (403 PREMIUM_REQUIRED). Fon rejimida qayta so'ralmaydi.
+export function usePresentBoardLesson(id: string | undefined) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ['board-lesson-present', id],
+    queryFn: async () => {
+      const { lesson } = await api.post<{ lesson: BoardLesson }>(`/board-lessons/${id}/present`);
+      queryClient.invalidateQueries({ queryKey: TOOL_USAGE_KEY });
+      return lesson;
+    },
+    enabled: !!id,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
   });
 }
 

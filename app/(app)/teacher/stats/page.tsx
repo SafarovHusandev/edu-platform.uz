@@ -22,12 +22,15 @@ export default function TeacherStatsPage() {
       />
 
       <StatGrid>
-        <StatTile
-          tone="primary"
-          label="Jami daromad"
-          value={<span className="text-[22px]">{formatPrice(stats?.revenue.total ?? 0)}</span>}
-          loading={isLoading}
-        />
+        {/* Daromad yoki baho hali bo'lmasa karta ko'rsatilmaydi */}
+        {(!stats || stats.revenue.total > 0) && (
+          <StatTile
+            tone="primary"
+            label="Jami daromad"
+            value={<span className="text-[22px]">{formatPrice(stats?.revenue.total ?? 0)}</span>}
+            loading={isLoading}
+          />
+        )}
         <StatTile
           label="O'quvchilar"
           value={formatNumber(stats?.students.total ?? 0)}
@@ -40,11 +43,14 @@ export default function TeacherStatsPage() {
           loading={isLoading}
         />
         <StatTile label="Qoralama kurslar" value={formatNumber(draft)} loading={isLoading} />
-        <StatTile
-          label="O'rtacha reyting"
-          value={stats?.rating.avg ? stats.rating.avg.toFixed(1) : '—'}
-          loading={isLoading}
-        />
+        {(!stats || stats.rating.count > 0) && (
+          <StatTile
+            label="O'rtacha reyting"
+            value={stats ? `★ ${stats.rating.avg.toFixed(1)}` : '—'}
+            hint={stats && `${formatNumber(stats.rating.count)} ta baho`}
+            loading={isLoading}
+          />
+        )}
       </StatGrid>
 
       <SectionCard title="Testlar" bodyClassName="flex flex-col gap-5">

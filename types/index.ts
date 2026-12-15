@@ -407,7 +407,8 @@ export interface QuizStatsSummary {
 export interface TeacherStats {
   courses: { total: number; published: number }
   students: { total: number }
-  rating: { avg: number }
+  // count — kurslarga qo'yilgan baholar soni (0 bo'lsa avg ham 0, ya'ni "baho yo'q")
+  rating: { avg: number; count: number }
   revenue: { total: number }
   quizzes: QuizStatsSummary
 }

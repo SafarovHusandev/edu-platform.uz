@@ -31,9 +31,12 @@ export function StatTile({
   tone = 'default',
   icon,
   loading,
+  hint,
 }: {
   label: string;
   value: React.ReactNode;
+  // Qiymat ostidagi kichik izoh (masalan "12 ta baho")
+  hint?: React.ReactNode;
   href?: string;
   tone?: 'default' | 'primary' | 'attention';
   icon?: React.ReactNode;
@@ -71,6 +74,16 @@ export function StatTile({
         )}
         {href && tone === 'attention' && <ArrowRight className="size-5" />}
       </span>
+      {hint && !loading && (
+        <span
+          className={cn(
+            'mt-1 text-[13px]',
+            tone === 'primary' ? 'text-primary-foreground/80' : 'text-muted-foreground'
+          )}
+        >
+          {hint}
+        </span>
+      )}
     </>
   );
 

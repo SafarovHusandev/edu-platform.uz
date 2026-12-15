@@ -104,16 +104,22 @@ export default function TeacherDashboardPage() {
             value={formatNumber(s?.courses.published ?? 0)}
             loading={stats.isLoading}
           />
-          <StatTile
-            label="O'rtacha reyting"
-            value={s ? s.rating.avg.toFixed(1) : '—'}
-            loading={stats.isLoading}
-          />
-          <StatTile
-            label="Daromad"
-            value={<span className="text-[22px]">{formatPrice(s?.revenue.total ?? 0)}</span>}
-            loading={stats.isLoading}
-          />
+          {/* Baho yoki daromad hali bo'lmasa karta ko'rsatilmaydi (yuklanayotganda skelet turadi) */}
+          {(!s || s.rating.count > 0) && (
+            <StatTile
+              label="O'rtacha reyting"
+              value={s ? `★ ${s.rating.avg.toFixed(1)}` : '—'}
+              hint={s && `${formatNumber(s.rating.count)} ta baho`}
+              loading={stats.isLoading}
+            />
+          )}
+          {(!s || s.revenue.total > 0) && (
+            <StatTile
+              label="Daromad"
+              value={<span className="text-[22px]">{formatPrice(s?.revenue.total ?? 0)}</span>}
+              loading={stats.isLoading}
+            />
+          )}
           <StatTile
             label="O'rtacha test balli"
             value={s ? Math.round(s.quizzes.avgScore) : '—'}

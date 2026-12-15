@@ -20,10 +20,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useMyParentCode, useMyParents, useRegenerateParentCode } from '@/hooks/use-parents';
+import { TELEGRAM_BOT_USERNAME } from '@/lib/config';
 import { formatDate } from '@/lib/format';
 
-// Ota-ona shu havolani ochsa (yoki QR'ni skanerlasa) kod avtomatik to'ldiriladi
-function parentLinkUrl(code: string) {
+// Asosiy yo'l — Telegram bot: ota-ona havolani bosadi (yoki QR'ni skanerlaydi), botda
+// ro'yxatdan o'tadi va farzand avtomatik ulanadi (hisob tasdiqlanishi bilan)
+function parentBotUrl(code: string) {
+  return `https://t.me/${TELEGRAM_BOT_USERNAME}?start=p_${encodeURIComponent(code)}`;
+}
+
+// Saytda hisobi bor ota-ona uchun: kod maydoni avtomatik to'ldiriladi
+function parentSiteUrl(code: string) {
   if (typeof window === 'undefined') return '';
   return `${window.location.origin}/parent?code=${encodeURIComponent(code)}`;
 }
@@ -48,14 +55,17 @@ export function StudentParentCodeCard() {
   // (menyu faqat ochilganda, brauzerda chiziladi — hydration muammosi yo'q)
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-  const shareUrl = code ? parentLinkUrl(code.code) : '';
+  const shareUrl = code ? parentBotUrl(code.code) : '';
   const shareText = code
-    ? `Natijalarimni kuzatish uchun havolani oching yoki kodni kiriting: ${code.code}`
+    ? `Natijalarimni Telegram orqali kuzatish uchun havolani oching (kod: ${code.code})`
     : '';
 
   async function copyLink() {
+    if (!code) return;
     try {
-      await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+      await navigator.clipboard.writeText(
+        `${shareText}\n${shareUrl}\n\nSaytda hisobingiz bo'lsa: ${parentSiteUrl(code.code)}`
+      );
       toast.success('Havola nusxalandi');
     } catch {
       toast.error("Nusxalab bo'lmadi");
@@ -91,9 +101,10 @@ export function StudentParentCodeCard() {
         <div className="flex flex-col gap-2">
           {/* Asosiy yo'l: ota-ona QR'ni skanerlaydi */}
           <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-white p-4">
-            <QRCodeSVG value={parentLinkUrl(code.code)} size={184} level="M" />
+            <QRCodeSVG value={parentBotUrl(code.code)} size={184} level="M" />
             <p className="text-center text-xs text-neutral-600">
-              Ota-onangiz telefon kamerasi bilan skanerlasin
+              Ota-onangiz telefon kamerasi bilan skanerlasin — Telegram bot ochiladi va siz
+              avtomatik ulanasiz
             </p>
           </div>
 

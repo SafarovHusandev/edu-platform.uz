@@ -3,10 +3,24 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Gamepad2, LayoutDashboard, Menu, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Gamepad2,
+  Keyboard,
+  LayoutDashboard,
+  Menu,
+  PartyPopper,
+  X,
+} from 'lucide-react';
 import { BrandMark } from '@/components/layout/brand-mark';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { UserMenu } from '@/components/layout/user-menu';
 import { useAuthStore } from '@/store/auth-store';
 import { ROLE_HOME } from '@/lib/roles';
@@ -21,40 +35,67 @@ const LINKS = [
   { label: 'Sertifikat tekshirish', href: '/certificates/verify' },
 ];
 
-// Jonli o'yin: kompyuter xonasida PIN bilan kirish uchun (/live ochiq sahifa).
-// Oddiy havolalardan ajralib turishi uchun alohida — ramkali tugma, "jonli" nuqtasi bilan.
-function LiveGameLink({
-  compact = false,
-  className,
-  onClick,
-}: {
-  compact?: boolean;
-  className?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <Link
-      href="/live"
-      onClick={onClick}
-      aria-label={compact ? "Jonli o'yinga kirish" : undefined}
-      className={cn(
-        'group inline-flex items-center gap-2 rounded-xl border-[1.5px] border-primary/40 bg-primary-soft font-semibold whitespace-nowrap text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground',
-        compact ? 'size-10 justify-center' : 'h-10 px-3',
-        className
-      )}
-    >
-      {compact && (
-        <span className="relative">
-          <Gamepad2 className="size-5" />
-          <span className="absolute -top-0.5 -right-0.5 flex size-2">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-75" />
-            <span className="relative inline-flex size-2 rounded-full bg-destructive" />
-          </span>
-        </span>
-      )}
+// Jonli o'yinlar: kompyuter xonasida PIN bilan kirish uchun ochiq sahifalar.
+const LIVE_GAMES = [
+  {
+    label: 'Jonli viktorina',
+    hint: 'Savollarga tez javob bering',
+    href: '/live',
+    icon: PartyPopper,
+  },
+  {
+    label: 'Tez yoz',
+    hint: "Matnni tez va to'g'ri yozing",
+    href: '/typing',
+    icon: Keyboard,
+  },
+] as const;
 
-      {!compact && "Jonli o'yin"}
-    </Link>
+const liveButtonClass =
+  'group inline-flex items-center gap-2 rounded-xl border-[1.5px] border-primary/40 bg-primary-soft font-semibold whitespace-nowrap text-primary outline-none transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:border-primary data-popup-open:bg-primary data-popup-open:text-primary-foreground';
+
+// Oddiy havolalardan ajralib turishi uchun alohida — ramkali tugma, "jonli" nuqtasi bilan.
+// Bosilganda o'yinlar ro'yxati ochiladi.
+function LiveGamesMenu({ compact = false, className }: { compact?: boolean; className?: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={compact ? "Jonli o'yinlar" : undefined}
+        className={cn(liveButtonClass, compact ? 'size-10 justify-center' : 'h-10 px-3', className)}
+      >
+        {compact ? (
+          <span className="relative">
+            <Gamepad2 className="size-5" />
+            <span className="absolute -top-0.5 -right-0.5 flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-destructive" />
+            </span>
+          </span>
+        ) : (
+          <>
+            Jonli o&apos;yin
+            <ChevronDown className="size-4 transition-transform group-data-popup-open:rotate-180" />
+          </>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-2xl p-1.5">
+        {LIVE_GAMES.map((game) => (
+          <DropdownMenuItem
+            key={game.href}
+            render={<Link href={game.href} />}
+            className="gap-3 rounded-xl px-2 py-2 focus:bg-muted"
+          >
+            <span className="flex size-9 items-center justify-center rounded-[10px] bg-primary-soft text-primary">
+              <game.icon className="size-4.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">{game.label}</span>
+              <span className="block truncate text-xs text-muted-foreground">{game.hint}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -90,8 +131,8 @@ export function PublicNavbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <LiveGameLink className="hidden xl:inline-flex" />
-          <LiveGameLink compact className="xl:hidden" />
+          <LiveGamesMenu className="hidden xl:inline-flex" />
+          <LiveGamesMenu compact className="xl:hidden" />
           <ThemeToggle />
           {user ? (
             <>
@@ -154,7 +195,19 @@ export function PublicNavbar() {
           >
             Homiylik
           </Link>
-          <LiveGameLink className="mt-1 justify-center" onClick={() => setOpen(false)} />
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {LIVE_GAMES.map((game) => (
+              <Link
+                key={game.href}
+                href={game.href}
+                onClick={() => setOpen(false)}
+                className={cn(liveButtonClass, 'h-10 justify-center px-3')}
+              >
+                <game.icon className="size-4" />
+                {game.label}
+              </Link>
+            ))}
+          </div>
 
           <div className="mt-2 flex gap-2 border-t border-border pt-3">
             {user ? (

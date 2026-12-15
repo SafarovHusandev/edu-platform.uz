@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   Check,
@@ -485,6 +486,12 @@ function LivePlayer() {
             Kirish
           </button>
         </form>
+        <Link
+          href="/typing"
+          className="text-base font-semibold text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline"
+        >
+          Tez yoz bahsiga kirish &rarr;
+        </Link>
       </Centered>
     );
   } else if (screen === 'name') {

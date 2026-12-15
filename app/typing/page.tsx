@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Check, Hourglass, Keyboard, Loader2, LogIn, UserX } from 'lucide-react';
 import { toast } from 'sonner';
@@ -207,6 +208,12 @@ function TypingPlayer() {
             <LogIn className="size-6" /> Kirish
           </button>
         </form>
+        <Link
+          href="/live"
+          className="text-base font-semibold text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline"
+        >
+          Jonli viktorinaga kirish &rarr;
+        </Link>
       </Centered>
     );
   } else if (screen === 'name') {

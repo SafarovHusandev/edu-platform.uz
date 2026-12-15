@@ -24,6 +24,8 @@ const ROLE_PREFIXES: Record<string, string[]> = {
   // (superadmin buzilgan urinishlarni shu yerdan o'chiradi).
   "/teacher/quizzes": ["teacher", "admin", "superadmin"],
   "/teacher": ["teacher"],
+  // Server holati va faollik — faqat bosh administrator (backend ham tekshiradi)
+  "/admin/monitoring": ["superadmin"],
   "/admin": ["admin", "superadmin"],
   // Super-ustoz (doska asboblari). Ishtirokchi sahifasi /live — public.
   "/super-teacher": ["teacher", "admin", "superadmin"],

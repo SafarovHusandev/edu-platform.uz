@@ -1,5 +1,6 @@
 import type { Role } from '@/types';
 import {
+  Activity,
   BarChart3,
   Bell,
   BookOpen,
@@ -99,6 +100,20 @@ const ADMIN_NAV: NavGroup[] = [
   },
 ];
 
+// Superadmin: admin menyusi + Monitoring (server holati va platforma faolligi)
+const SUPERADMIN_NAV: NavGroup[] = ADMIN_NAV.map((group, i) =>
+  i === 0
+    ? {
+        ...group,
+        items: [
+          group.items[0],
+          { label: 'Monitoring', href: '/admin/monitoring', icon: Activity },
+          ...group.items.slice(1),
+        ],
+      }
+    : group
+);
+
 export const NAV_GROUPS: Record<Role, NavGroup[]> = {
   student: [
     {
@@ -176,7 +191,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
     },
   ],
   admin: ADMIN_NAV,
-  superadmin: ADMIN_NAV,
+  superadmin: SUPERADMIN_NAV,
 };
 
 // Mobil pastki menyu (o'quvchi, o'qituvchi va ota-ona). Admin uchun faqat yon panel.

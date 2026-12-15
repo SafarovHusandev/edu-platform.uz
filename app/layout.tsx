@@ -10,6 +10,7 @@ import NextTopLoader from 'nextjs-toploader';
 import Script from 'next/script';
 import { TelegramWebAppGate } from '@/components/auth/telegram-webapp-gate';
 import { TgWebBackButton } from '@/components/tg/tg-web-back-button';
+import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 
 const onest = Onest({
   variable: '--font-onest',
@@ -65,6 +66,7 @@ export default function RootLayout({
                 {children}
                 <TelegramWebAppGate />
                 <TgWebBackButton />
+                <PageViewTracker />
                 <Toaster position="top-center" richColors closeButton />
               </TooltipProvider>
             </AuthProvider>

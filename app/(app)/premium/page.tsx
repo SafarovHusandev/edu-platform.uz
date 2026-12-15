@@ -3,11 +3,20 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Check, CircleAlert, Loader2 } from 'lucide-react';
+import {
+  BadgeCheck,
+  Check,
+  CircleAlert,
+  CreditCard,
+  Loader2,
+  ShieldCheck,
+  TicketPercent,
+  Wallet,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/error-state';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useCreatePayment, usePremiumPlans } from '@/hooks/use-payment';
 import { usePromoPreview } from '@/hooks/use-promo-codes';
 import { refreshCurrentUser } from '@/hooks/use-auth';
@@ -27,6 +36,9 @@ import type { PremiumPlanKey } from '@/types';
 
 type PayMethod = 'card' | 'balance';
 
+// formatPrice(0) "Bepul" qaytaradi — balans uchun "0 so'm" kerak
+const formatBalance = (value: number) => `Balans: ${value ? formatPrice(value) : "0 so'm"}`;
+
 export default function PremiumPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -41,6 +53,9 @@ export default function PremiumPage() {
   const [audienceChoice, setAudience] = useState<PlanAudience | null>(null);
   const audience = audienceChoice ?? (user?.role === 'teacher' ? 'teacher' : 'student');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [promoOpen, setPromoOpen] = useState(false);
+  // Oyna ochilgan payt — yangi tugash sanasini hisoblash uchun (render'da Date.now() yo'q)
+  const [openedAt, setOpenedAt] = useState(0);
 
   const promoPreview = usePromoPreview({
     code: appliedCode,
@@ -59,6 +74,22 @@ export default function PremiumPage() {
   const balanceEnough = balance >= total;
   const promoState = promoApplied ? promoAmountState(promoPreview.data?.finalAmount) : 'none';
   const freeByPromo = promoState === 'free';
+  // 1 oylik narxda shuncha muddat olinganda to'lanadigan summaga nisbatan
+  const monthly = plans?.['30d'];
+  const savings =
+    selected && monthly
+      ? Math.max(
+          0,
+          Math.round((monthly.price * selected.days) / monthly.days / 1000) * 1000 - selected.price
+        )
+      : 0;
+  // Yangi muddat faol premium ustiga qo'shiladi (backend ham shunday uzaytiradi)
+  const currentExpiry =
+    isPremium && user?.premiumExpiresAt ? new Date(user.premiumExpiresAt).getTime() : 0;
+  const newExpiry =
+    selected && openedAt
+      ? new Date(Math.max(openedAt, currentExpiry) + selected.days * 24 * 60 * 60 * 1000)
+      : null;
 
   function handleCheckout() {
     // 100% promokod: server to'lovni darhol yakunlaydi, checkout kerak emas
@@ -95,8 +126,8 @@ export default function PremiumPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex flex-col items-center gap-4 pt-2 text-center">
-        <h1 className="font-heading text-3xl font-bold sm:text-4xl">Tarifingizni tanlang</h1>
+      <header className="flex flex-col items-center gap-3 text-center">
+        <h1 className="font-heading text-2xl font-semibold sm:text-[26px]">Tarifingizni tanlang</h1>
         <p className="max-w-xl text-muted-foreground">
           {isPremium && user?.premiumExpiresAt
             ? daysLeft !== null && daysLeft <= 5
@@ -123,150 +154,196 @@ export default function PremiumPage() {
             selectedPlan={selectedPlan}
             onSelectPlan={setSelectedPlan}
             isPremium={isPremium}
-            onChoosePremium={() => setCheckoutOpen(true)}
+            onChoosePremium={() => {
+              setOpenedAt(Date.now());
+              setCheckoutOpen(true);
+            }}
           />
 
           <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
-            <DialogContent className="grid max-h-[calc(100svh-2rem)] gap-6 overflow-y-auto rounded-[24px] p-5 sm:max-w-3xl sm:p-7 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-              <div className="flex flex-col gap-5">
-                <DialogTitle className="pr-8 text-lg font-bold">To&apos;lov</DialogTitle>
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="promo" className="text-sm font-semibold">
-                    Promokod
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="promo"
-                      value={promoCode}
-                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          setAppliedCode(promoCode.trim() || undefined);
-                        }
-                      }}
-                      placeholder="Ixtiyoriy"
-                      className={cn('h-11', promoApplied && 'border-success')}
-                    />
-                    <Button
-                      type="button"
-                      variant={promoApplied ? 'secondary' : 'outline'}
-                      className={cn('h-11 shrink-0', promoApplied && 'bg-success-soft text-success')}
-                      onClick={() => setAppliedCode(promoCode.trim() || undefined)}
-                      disabled={!promoCode.trim() || promoPreview.isFetching}
-                    >
-                      {promoPreview.isFetching ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : promoApplied ? (
-                        <Check className="size-4" />
-                      ) : null}
-                      {promoApplied ? "Qo'llandi" : "Qo'llash"}
-                    </Button>
-                  </div>
-                  {codeMatchesApplied && promoPreview.isError && (
-                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-destructive">
-                      <CircleAlert className="size-3.5 shrink-0" />{' '}
-                      {promoPreview.error instanceof ApiError
-                        ? promoPreview.error.message
-                        : 'Promokod topilmadi yoki amal qilmaydi'}
-                    </span>
-                  )}
-                  {promoState === 'too-small' && (
-                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-destructive">
-                      <CircleAlert className="size-3.5 shrink-0" /> {PROMO_TOO_SMALL_MESSAGE}
-                    </span>
-                  )}
-                  {promoApplied && promoState !== 'too-small' && (
-                    <span className="text-[13px] font-semibold text-success">
-                      −{promoPreview.data!.discountPercent}% chegirma qo&apos;llandi
-                    </span>
-                  )}
+            <DialogContent className="grid max-h-[calc(100svh-2rem)] gap-0 overflow-y-auto rounded-[24px] p-0 sm:max-w-[760px] md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:overflow-hidden">
+              <div className="flex flex-col gap-6 p-6 sm:p-7">
+                <div>
+                  <DialogTitle className="pr-8 font-heading text-xl font-semibold md:pr-0">
+                    {isPremium ? 'Muddatni uzaytirish' : 'Premium olish'}
+                  </DialogTitle>
+                  <DialogDescription className="mt-1 text-[15px]">
+                    {PLAN_LABELS[selectedPlan]} · {selected?.days} kun
+                  </DialogDescription>
                 </div>
 
                 {freeByPromo ? (
-                  <p className="rounded-[14px] bg-success-soft p-3.5 text-sm font-semibold text-success">
+                  <p className="flex items-start gap-2.5 rounded-2xl bg-success-soft p-4 text-sm font-semibold text-success">
+                    <BadgeCheck className="size-5 shrink-0" />
                     Promokod to&apos;liq qopladi — Premium to&apos;lovsiz darhol faollashadi.
                   </p>
                 ) : (
                   <fieldset className="flex flex-col gap-2.5">
-                    <legend className="mb-2 text-sm font-semibold">To&apos;lov usuli</legend>
+                    <legend className="mb-2.5 text-sm font-semibold">To&apos;lov usuli</legend>
                     {(
                       [
                         {
                           value: 'card',
-                          title: 'Multicard',
-                          note: "Karta orqali — to'lov sahifasiga o'tasiz",
+                          icon: CreditCard,
+                          title: 'Bank kartasi',
+                          note: "Multicard to'lov sahifasiga o'tasiz",
                           disabled: false,
                         },
                         {
                           value: 'balance',
-                          title: 'Hamyon balansidan',
-                          note: `Balans: ${balance ? formatPrice(balance) : "0 so'm"}${balanceEnough ? ' · darhol faollashadi' : ' · yetarli emas'}`,
+                          icon: Wallet,
+                          title: 'Hamyon balansi',
+                          note: balanceEnough
+                            ? `${formatBalance(balance)} · darhol faollashadi`
+                            : `${formatBalance(balance)} · mablag' yetarli emas`,
                           disabled: !balanceEnough,
                         },
                       ] as const
-                    ).map((option) => (
-                      <label
-                        key={option.value}
-                        className={cn(
-                          'flex cursor-pointer items-center gap-3 rounded-[14px] border-2 p-3.5 transition-colors',
-                          method === option.value && 'bg-primary-soft/50',
-                          method === option.value ? 'border-primary' : 'border-border',
-                          option.disabled && 'cursor-not-allowed opacity-60'
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name="pay-method"
-                          value={option.value}
-                          checked={method === option.value}
-                          disabled={option.disabled}
-                          onChange={() => setMethod(option.value)}
-                          className="size-[18px] accent-primary"
-                        />
-                        <span>
-                          <span className="block font-bold">{option.title}</span>
-                          <span className="block text-[13px] text-muted-foreground">{option.note}</span>
-                        </span>
-                      </label>
-                    ))}
+                    ).map((option) => {
+                      const active = method === option.value;
+                      return (
+                        <label
+                          key={option.value}
+                          className={cn(
+                            'flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 p-3.5 transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
+                            active ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40',
+                            option.disabled && 'cursor-not-allowed opacity-55 hover:border-border'
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="pay-method"
+                            value={option.value}
+                            checked={active}
+                            disabled={option.disabled}
+                            onChange={() => setMethod(option.value)}
+                            className="sr-only"
+                          />
+                          <span
+                            className={cn(
+                              'flex size-10 shrink-0 items-center justify-center rounded-xl',
+                              active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                            )}
+                          >
+                            <option.icon className="size-5" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{option.title}</span>
+                            <span className="block text-sm text-muted-foreground">{option.note}</span>
+                          </span>
+                          <span
+                            className={cn(
+                              'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+                              active ? 'border-primary bg-primary text-primary-foreground' : 'border-border'
+                            )}
+                          >
+                            {active && <Check className="size-3" strokeWidth={3} />}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </fieldset>
+                )}
+
+                {promoOpen || promoCode ? (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="promo" className="text-sm font-semibold">
+                      Promokod
+                    </label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="promo"
+                        autoFocus={promoOpen && !promoCode}
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            setAppliedCode(promoCode.trim() || undefined);
+                          }
+                        }}
+                        placeholder="Masalan, BAHOR20"
+                        className={cn('h-11', promoApplied && 'border-success')}
+                      />
+                      <Button
+                        type="button"
+                        variant={promoApplied ? 'secondary' : 'outline'}
+                        className={cn('h-11 shrink-0', promoApplied && 'bg-success-soft text-success')}
+                        onClick={() => setAppliedCode(promoCode.trim() || undefined)}
+                        disabled={!promoCode.trim() || promoPreview.isFetching}
+                      >
+                        {promoPreview.isFetching ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : promoApplied ? (
+                          <Check className="size-4" />
+                        ) : null}
+                        {promoApplied ? "Qo'llandi" : "Qo'llash"}
+                      </Button>
+                    </div>
+                    {codeMatchesApplied && promoPreview.isError && (
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-destructive">
+                        <CircleAlert className="size-3.5 shrink-0" />{' '}
+                        {promoPreview.error instanceof ApiError
+                          ? promoPreview.error.message
+                          : 'Promokod topilmadi yoki amal qilmaydi'}
+                      </span>
+                    )}
+                    {promoState === 'too-small' && (
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-destructive">
+                        <CircleAlert className="size-3.5 shrink-0" /> {PROMO_TOO_SMALL_MESSAGE}
+                      </span>
+                    )}
+                    {promoApplied && promoState !== 'too-small' && (
+                      <span className="text-sm font-semibold text-success">
+                        −{promoPreview.data!.discountPercent}% chegirma qo&apos;llandi
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPromoOpen(true)}
+                    className="flex w-fit items-center gap-2 rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <TicketPercent className="size-4" /> Promokodingiz bormi?
+                  </button>
                 )}
               </div>
 
-              <div className="flex flex-col gap-3 rounded-[20px] bg-muted/60 p-5">
-                <h3 className="font-bold">Buyurtma</h3>
-                <dl className="flex flex-col gap-2 text-[15px]">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Tarif</dt>
-                    <dd className="font-semibold">Premium</dd>
+              <div className="flex flex-col gap-4 border-t border-border bg-muted/60 p-6 sm:p-7 md:border-t-0 md:border-l">
+                <h3 className="font-semibold md:pr-8">Buyurtma</h3>
+                <dl className="flex flex-col gap-2.5 text-[15px] [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-3 [&_dd]:font-semibold [&_dd]:whitespace-nowrap [&_dt]:text-muted-foreground">
+                  <div>
+                    <dt>Premium, {PLAN_LABELS[selectedPlan]}</dt>
+                    <dd>{formatPrice((selected?.price ?? 0) + savings)}</dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Muddat</dt>
-                    <dd className="font-semibold">
-                      {PLAN_LABELS[selectedPlan]} · {selected?.days} kun
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Narx</dt>
-                    <dd className="font-semibold">{formatPrice(selected?.price ?? 0)}</dd>
-                  </div>
+                  {savings > 0 && selected && (
+                    <div>
+                      <dt>Chegirma −{selected.discountPercent}%</dt>
+                      <dd className="text-success">−{formatPrice(savings)}</dd>
+                    </div>
+                  )}
                   {promoApplied && selected && total < selected.price && (
-                    <div className="flex justify-between gap-3 text-success">
-                      <dt>Promokod</dt>
-                      <dd className="font-semibold">−{formatPrice(selected.price - total)}</dd>
+                    <div>
+                      <dt>Promokod −{promoPreview.data!.discountPercent}%</dt>
+                      <dd className="text-success">−{formatPrice(selected.price - total)}</dd>
+                    </div>
+                  )}
+                  {newExpiry && (
+                    <div>
+                      <dt>Amal qiladi</dt>
+                      <dd>{formatDate(newExpiry)} gacha</dd>
                     </div>
                   )}
                 </dl>
-                <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                <div className="flex items-baseline justify-between gap-3 border-t border-border pt-4">
                   <span className="font-semibold">Jami</span>
-                  <span className="font-heading text-2xl font-bold">{formatPrice(total)}</span>
+                  <span className="font-heading text-2xl font-bold whitespace-nowrap">{formatPrice(total)}</span>
                 </div>
 
                 <Button
                   size="lg"
-                  className="h-[52px] w-full text-base font-bold"
+                  className="mt-auto h-12 w-full rounded-full text-base font-bold"
                   onClick={handleCheckout}
                   disabled={
                     createPayment.isPending ||
@@ -276,13 +353,16 @@ export default function PremiumPage() {
                   }
                 >
                   {createPayment.isPending && <Loader2 className="size-4 animate-spin" />}
-                  {freeByPromo ? 'Bepul faollashtirish' : "To'lash"}
+                  {freeByPromo
+                    ? 'Bepul faollashtirish'
+                    : method === 'balance'
+                      ? `Balansdan to'lash`
+                      : `${formatPrice(total)} to'lash`}
                 </Button>
-                {isPremium && (
-                  <p className="text-center text-[13px] text-muted-foreground">
-                    Yangi muddat joriy muddat ustiga qo&apos;shiladi
-                  </p>
-                )}
+                <p className="flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+                  <ShieldCheck className="size-4 shrink-0" />
+                  Avtomatik yechib olinmaydi
+                </p>
               </div>
             </DialogContent>
           </Dialog>

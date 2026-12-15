@@ -103,14 +103,14 @@ const FEATURES: Record<PlanAudience, FeatureRow[]> = {
 
 function FeatureList({ rows, premium }: { rows: FeatureRow[]; premium: boolean }) {
   return (
-    <ul className="flex flex-col gap-3.5">
+    <ul className="flex flex-col gap-3">
       {rows.map((row) => {
         const muted = !premium && row.differs;
         return (
-          <li key={row.premium} className="flex items-start gap-3 text-[15px] leading-snug">
+          <li key={row.premium} className="flex items-start gap-2.5 text-[15px] leading-snug">
             <row.icon
               className={cn(
-                'mt-0.5 size-[18px] shrink-0',
+                'mt-0.5 size-[17px] shrink-0',
                 premium ? 'text-primary' : 'text-muted-foreground'
               )}
             />
@@ -179,27 +179,27 @@ export function PlanComparison({
   // grid-rows-subgrid: ikkala kartaning har bir bo'limi (sarlavha, narx, tugma, ro'yxat)
   // bir xil balandlikda — qatorlar yonma-yon bir chiziqda turadi
   const cardClass =
-    'row-span-7 grid grid-rows-subgrid gap-y-5 rounded-[24px] border p-6 sm:p-7';
+    'row-span-7 grid grid-rows-subgrid gap-y-4 rounded-[22px] border p-5 sm:p-6';
 
   return (
     <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
       {/* Standart */}
       <section aria-labelledby="plan-standard" className={cn(cardClass, 'border-border bg-card')}>
-        <h2 id="plan-standard" className="flex min-h-7 items-center text-lg font-bold">
+        <h2 id="plan-standard" className="flex min-h-7 items-center text-base font-bold">
           Standart
         </h2>
         <div>
-          <p className="font-heading text-2xl font-semibold">Boshlash uchun</p>
-          <p className="mt-1 text-muted-foreground">Platformaning asosiy imkoniyatlari</p>
+          <p className="font-heading text-xl font-semibold">Boshlash uchun</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">Platformaning asosiy imkoniyatlari</p>
         </div>
         <div className="flex items-center rounded-2xl border border-dashed border-border px-4 text-sm text-muted-foreground">
           Muddat tanlash shart emas
         </div>
         <div>
-          <p className="font-heading text-4xl font-bold">Bepul</p>
+          <p className="font-heading text-[28px] leading-tight font-bold">Bepul</p>
           <p className="mt-1.5 text-sm text-muted-foreground">Muddatsiz, to&apos;lov talab qilinmaydi</p>
         </div>
-        <Button size="lg" variant="outline" className="h-12 w-full rounded-full" disabled>
+        <Button size="lg" variant="outline" className="h-11 w-full rounded-full" disabled>
           {isPremium ? 'Bepul tarif' : 'Joriy tarifingiz'}
         </Button>
         <FeatureList rows={rows} premium={false} />
@@ -211,15 +211,15 @@ export function PlanComparison({
         aria-labelledby="plan-premium"
         className={cn(cardClass, 'border-primary/40 bg-gradient-to-b from-card to-primary-soft shadow-sm')}
       >
-        <h2 id="plan-premium" className="flex min-h-7 items-center gap-2 text-lg font-bold">
+        <h2 id="plan-premium" className="flex min-h-7 items-center gap-2 text-base font-bold">
           Premium
-          <span className="rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-bold text-admin">
+          <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold text-admin">
             {isPremium ? 'FAOL' : 'TAVSIYA'}
           </span>
         </h2>
         <div>
-          <p className="font-heading text-2xl font-semibold">To&apos;liq imkoniyatlar</p>
-          <p className="mt-1 text-muted-foreground">
+          <p className="font-heading text-xl font-semibold">To&apos;liq imkoniyatlar</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">
             {audience === 'teacher'
               ? "Darslarni cheklovsiz, qiziqarli o'tkazing"
               : "Ko'proq olmos va ko'proq mukofot"}
@@ -237,14 +237,14 @@ export function PlanComparison({
                 aria-checked={active}
                 onClick={() => onSelectPlan(key)}
                 className={cn(
-                  'flex flex-col items-center rounded-xl px-1 py-1.5 text-sm font-semibold transition-colors',
+                  'flex flex-col items-center rounded-xl px-1 py-1 text-sm font-semibold transition-colors',
                   active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {PLAN_LABELS[key]}
                 <span
                   className={cn(
-                    'text-[11px] font-bold',
+                    'text-xs font-bold',
                     discount > 0 ? 'text-success' : 'text-muted-foreground/70'
                   )}
                 >
@@ -258,7 +258,7 @@ export function PlanComparison({
           {plan && (
             <>
               <p className="flex items-baseline gap-1.5">
-                <span className="font-heading text-4xl font-bold">{formatPrice(plan.pricePerMonth)}</span>
+                <span className="font-heading text-[28px] leading-tight font-bold">{formatPrice(plan.pricePerMonth)}</span>
                 <span className="text-muted-foreground">/ oy</span>
               </p>
               <p className="mt-1.5 text-sm text-muted-foreground">
@@ -268,12 +268,12 @@ export function PlanComparison({
             </>
           )}
         </div>
-        <Button size="lg" className="h-12 w-full rounded-full text-base font-bold" onClick={onChoosePremium}>
+        <Button size="lg" className="h-11 w-full rounded-full text-[15px] font-bold" onClick={onChoosePremium}>
           <Sparkles className="size-4" />
           {isPremium ? 'Muddatni uzaytirish' : 'Premium olish'}
         </Button>
         <FeatureList rows={rows} premium />
-        <p className="flex items-end gap-2 text-[13px] text-muted-foreground">
+        <p className="flex items-end gap-2 text-sm text-muted-foreground">
           <InfinityIcon className="mb-0.5 size-4 shrink-0" />
           Avtomatik yechilmaydi — muddat tugagach Standartga qaytasiz
         </p>

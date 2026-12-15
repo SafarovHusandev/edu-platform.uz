@@ -127,3 +127,21 @@ export interface ChildRedemption {
   deliveredAt: string | null;
   rejectedAt: string | null;
 }
+
+export interface ChildCourse {
+  _id: string;
+  course: { _id: string; title: string; thumbnail: string | null } | null;
+  status: 'active' | 'completed';
+  progress: number;
+  completedLessonsCount: number;
+  totalLessons: number;
+  enrolledAt: string;
+  lastLessonAt: string | null;
+}
+
+export interface ChildCertificate {
+  _id: string;
+  certificateNumber: string;
+  course: { _id: string; title: string } | null;
+  issuedAt: string;
+}

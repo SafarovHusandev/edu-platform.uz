@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api-client';
 import type { Paginated } from '@/types';
 import type {
   ChildAttempt,
+  ChildCertificate,
+  ChildCourse,
   ChildDiamondEntry,
   ChildDiamondSummary,
   ChildRedemption,
@@ -118,6 +120,27 @@ export function useChildRewards(studentId: string, page: number, limit = 8) {
     placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<Paginated<ChildRedemption>>(`/parents/children/${studentId}/rewards`, {
+        page,
+        limit,
+      }),
+  });
+}
+
+export function useChildCourses(studentId: string, page: number, limit = 6) {
+  return useQuery({
+    queryKey: ['parents', 'child', studentId, 'courses', page, limit],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      api.get<Paginated<ChildCourse>>(`/parents/children/${studentId}/courses`, { page, limit }),
+  });
+}
+
+export function useChildCertificates(studentId: string, page: number, limit = 6) {
+  return useQuery({
+    queryKey: ['parents', 'child', studentId, 'certificates', page, limit],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      api.get<Paginated<ChildCertificate>>(`/parents/children/${studentId}/certificates`, {
         page,
         limit,
       }),

@@ -28,6 +28,7 @@ import {
   gradeText,
   scoreTone,
 } from '@/components/parents/child-ui';
+import { ChildCertificatesSection, ChildCoursesSection } from '@/components/parents/child-courses';
 import { ChildDiamondsSection, ChildRewardsSection } from '@/components/parents/child-rewards';
 import { useChildAttempts, useChildSummary, useUnlinkChild } from '@/hooks/use-parents';
 import { ApiError } from '@/lib/api-client';
@@ -263,6 +264,11 @@ export default function ParentChildPage({ params }: { params: Promise<{ id: stri
       >
         <ActivityBars days={activity} />
       </SectionCard>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <ChildCoursesSection studentId={child._id} />
+        <ChildCertificatesSection studentId={child._id} />
+      </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <ChildRewardsSection studentId={child._id} />

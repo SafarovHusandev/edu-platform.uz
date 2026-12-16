@@ -227,6 +227,31 @@ export const api = {
     request<T>(path, { ...options, method: 'DELETE' }),
 };
 
+// Backend tayyorlagan faylni (PDF va h.k.) yuklab olish. Fayl nomi Content-Disposition'dan olinadi.
+export async function downloadFile(path: string, params?: QueryParams, fallbackName = 'fayl') {
+  const headers: Record<string, string> = {};
+  const authToken = getTokenCookie();
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const res = await fetch(`${API_URL}${path}${buildQuery(params)}`, { headers });
+  if (!res.ok) {
+    if (res.status === 401) unauthorizedHandler?.();
+    const json = await res.json().catch(() => null);
+    throw errorFromJson(json, res.status, "Faylni yuklab bo'lmadi");
+  }
+
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function errorFromJson(json: unknown, status: number, fallback: string) {
   const obj = json && typeof json === 'object' ? (json as Record<string, unknown>) : null;
   return new ApiError(

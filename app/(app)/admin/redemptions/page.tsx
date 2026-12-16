@@ -28,11 +28,10 @@ import {
   useDeliverRedemption,
 } from '@/hooks/use-rewards';
 import { formatNumber, formatTashkentDateTime } from '@/lib/format';
-import { api } from '@/lib/api-client';
-import { exportRowsToPdf, type ExportColumn } from '@/lib/export-results';
+import { ApiError, downloadFile } from '@/lib/api-client';
 import { resolveAssetUrl } from '@/lib/config';
 import { cn } from '@/lib/utils';
-import type { Paginated, Redemption, RedemptionActor, Reward, User } from '@/types';
+import type { Redemption, RedemptionActor, User } from '@/types';
 
 const PAGE_SIZE = 15;
 
@@ -54,61 +53,6 @@ function statusLine(redemption: Redemption) {
     case 'rejected':
       return `Rad etildi${actorName(redemption.rejectedBy) ? ` · ${actorName(redemption.rejectedBy)}` : ''}${redemption.rejectReason ? ` · «${redemption.rejectReason}»` : ''} · olmos qaytarildi`;
   }
-}
-
-const STATUS_LABELS: Record<Redemption['status'], string> = {
-  pending: 'Kutilmoqda',
-  approved: 'Tasdiqlangan',
-  delivered: 'Topshirilgan',
-  rejected: 'Rad etilgan',
-};
-
-const PDF_COLUMNS: ExportColumn[] = [
-  { key: 'no', label: '#' },
-  { key: 'reward', label: 'Mukofot' },
-  { key: 'student', label: "O'quvchi" },
-  { key: 'grade', label: 'Sinf' },
-  { key: 'diamonds', label: 'Olmos' },
-  { key: 'createdAt', label: "So'rov vaqti" },
-  { key: 'status', label: 'Holat' },
-  { key: 'details', label: 'Izoh' },
-];
-
-// Tanlangan bo'limdagi barcha so'rovlar (sahifalab yig'iladi)
-async function fetchAllRedemptions(status: string, search?: string) {
-  const limit = 100;
-  const all: Redemption[] = [];
-  for (let page = 1; page <= 50; page++) {
-    const res = await api.get<Paginated<Redemption>>('/rewards/redemptions', {
-      status,
-      search,
-      page,
-      limit,
-    });
-    all.push(...res.items);
-    if (all.length >= res.total || res.items.length < limit) break;
-  }
-  return all;
-}
-
-function redemptionRow(redemption: Redemption, index: number) {
-  const student = typeof redemption.student === 'object' ? (redemption.student as User) : null;
-  const reward = typeof redemption.reward === 'object' ? (redemption.reward as Reward) : null;
-  const grade = student?.grade?.number
-    ? `${student.grade.number}-${student.grade.letter ?? ''}`
-    : '';
-  // Holatdan keyingi qism (kim tasdiqladi, sabab va h.k.)
-  const details = statusLine(redemption).split(' · ').slice(1).join(' · ');
-  return {
-    no: index + 1,
-    reward: reward?.title ?? '—',
-    student: student?.name ?? '—',
-    grade,
-    diamonds: formatNumber(redemption.diamondsSpent),
-    createdAt: formatTashkentDateTime(redemption.createdAt),
-    status: STATUS_LABELS[redemption.status],
-    details,
-  };
 }
 
 function AdminRedemptionsPageContent() {
@@ -172,36 +116,18 @@ function AdminRedemptionsPageContent() {
   async function handleExportPdf() {
     setExporting(true);
     try {
-      const items = await fetchAllRedemptions(status, search || undefined);
-      if (items.length === 0) {
+      if (data?.total === 0) {
         toast.info("Yuklab olish uchun so'rovlar yo'q");
         return;
       }
-      const stageLabel =
-        stage === 'archive'
-          ? archiveStatus === 'delivered'
-            ? 'Topshirilganlar'
-            : archiveStatus === 'rejected'
-              ? 'Rad etilganlar'
-              : 'Tarix'
-          : stage === 'pending'
-            ? 'Kutilmoqda'
-            : 'Tasdiqlangan';
-      const total = items.reduce((sum, r) => sum + (r.diamondsSpent ?? 0), 0);
-      const today = new Date().toISOString().slice(0, 10);
-      await exportRowsToPdf(
-        items.map(redemptionRow),
-        PDF_COLUMNS,
-        `mukofot-sorovlari-${stage}-${today}`,
-        `Mukofot so'rovlari — ${stageLabel}`,
-        {
-          orientation: 'landscape',
-          subtitle: `${search ? `Qidiruv: «${search}» · ` : ''}${items.length} ta so'rov · jami ${formatNumber(total)} olmos · ${formatTashkentDateTime(new Date().toISOString())}`,
-        }
+      await downloadFile(
+        '/rewards/redemptions/export',
+        { status, search: search || undefined },
+        `mukofot-sorovlari-${stage}.pdf`
       );
       toast.success('PDF yuklab olindi');
-    } catch {
-      toast.error('PDF tayyorlashda xatolik yuz berdi');
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'PDF tayyorlashda xatolik yuz berdi');
     } finally {
       setExporting(false);
     }

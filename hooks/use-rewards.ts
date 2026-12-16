@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
 import { refreshCurrentUser } from '@/hooks/use-auth';
-import type { Paginated, Redemption, RedemptionStatus, Reward } from '@/types';
+import type { Paginated, Redemption, RedemptionGroup, RedemptionStatus, Reward } from '@/types';
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) return error.message;
@@ -172,6 +172,42 @@ export function useAllRedemptions(
     queryKey: ['all-redemptions', filters],
     queryFn: () => api.get<Paginated<Redemption>>('/rewards/redemptions', { ...filters }),
     placeholderData: (prev) => prev,
+  });
+}
+
+// Admin: so'rovlar o'quvchi bo'yicha guruhlangan. Sahifalash o'quvchilar bo'yicha —
+// bitta o'quvchining sovg'alari ikki sahifaga bo'linib ketmaydi.
+// Kalit 'all-redemptions' bilan boshlanadi — tasdiqlash/rad etish/topshirish uni ham yangilaydi.
+export function useGroupedRedemptions(filters: {
+  status?: RedemptionStatus | `${RedemptionStatus},${RedemptionStatus}`
+  page?: number
+  limit?: number
+  search?: string
+}) {
+  return useQuery({
+    queryKey: ['all-redemptions', 'grouped', filters],
+    queryFn: () =>
+      api.get<Paginated<RedemptionGroup>>('/rewards/redemptions/grouped', { ...filters }),
+    placeholderData: (prev) => prev,
+  });
+}
+
+// Bir o'quvchining bir nechta so'rovini birdaniga tasdiqlash yoki topshirish
+export function useBulkRedemptions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { action: 'approve' | 'deliver'; ids: string[]; note?: string }) =>
+      api.post<{ updated: number; skipped: number }>('/rewards/redemptions/bulk', payload),
+    onSuccess: (result, { action }) => {
+      queryClient.invalidateQueries({ queryKey: ['all-redemptions'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
+      const verb = action === 'approve' ? 'tasdiqlandi' : 'topshirildi deb belgilandi';
+      toast.success(`${result.updated} ta so'rov ${verb}`);
+      if (result.skipped > 0) {
+        toast.info(`${result.skipped} ta so'rov holati o'zgargani uchun o'tkazib yuborildi`);
+      }
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Amalni bajarishda xatolik')),
   });
 }
 

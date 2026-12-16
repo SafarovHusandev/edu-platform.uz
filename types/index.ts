@@ -379,6 +379,14 @@ export interface Redemption {
   createdAt: string
 }
 
+// Admin: bitta o'quvchining filtrga mos barcha mukofot so'rovlari
+export interface RedemptionGroup {
+  student: User | null
+  redemptions: Redemption[]
+  count: number
+  totalDiamonds: number
+}
+
 export interface Certificate {
   _id: string
   certificateNumber: string

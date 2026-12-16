@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { Check, FileDown, Gift, Loader2, PackageCheck, SearchX, X } from 'lucide-react';
+import { Check, CheckCheck, FileDown, Gift, Loader2, PackageCheck, SearchX, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,6 +23,8 @@ import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import {
   useAllRedemptions,
+  useBulkRedemptions,
+  useGroupedRedemptions,
   useApproveRedemption,
   useRejectRedemption,
   useDeliverRedemption,
@@ -31,9 +33,10 @@ import { formatNumber, formatTashkentDateTime } from '@/lib/format';
 import { ApiError, downloadFile } from '@/lib/api-client';
 import { resolveAssetUrl } from '@/lib/config';
 import { cn } from '@/lib/utils';
-import type { Redemption, RedemptionActor, User } from '@/types';
+import type { Redemption, RedemptionActor } from '@/types';
 
-const PAGE_SIZE = 15;
+// Bir sahifada nechta o'quvchi (har birining barcha sovg'alari bilan)
+const PAGE_SIZE = 10;
 
 type Stage = 'pending' | 'approved' | 'archive';
 type ArchiveStatus = 'all' | 'delivered' | 'rejected';
@@ -69,7 +72,7 @@ function AdminRedemptionsPageContent() {
         : archiveStatus
       : stage;
 
-  const { data, isLoading, isError, refetch } = useAllRedemptions({
+  const { data, isLoading, isError, refetch } = useGroupedRedemptions({
     status,
     search: search || undefined,
     page,
@@ -83,10 +86,15 @@ function AdminRedemptionsPageContent() {
   const approveRedemption = useApproveRedemption();
   const rejectRedemption = useRejectRedemption();
   const deliverRedemption = useDeliverRedemption();
+  const bulkRedemptions = useBulkRedemptions();
 
   const [rejecting, setRejecting] = useState<Redemption | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [delivering, setDelivering] = useState<Redemption | null>(null);
+  // Bir o'quvchining tasdiqlangan barcha sovg'alarini birdaniga topshirish
+  const [bulkDelivering, setBulkDelivering] = useState<{ name: string; ids: string[] } | null>(
+    null
+  );
   const [deliveryNote, setDeliveryNote] = useState('');
   const [previewImage, setPreviewImage] = useState<{ src: string; title: string } | null>(null);
 
@@ -142,6 +150,13 @@ function AdminRedemptionsPageContent() {
   }
 
   function handleDeliver() {
+    if (bulkDelivering) {
+      bulkRedemptions.mutate(
+        { action: 'deliver', ids: bulkDelivering.ids, note: deliveryNote.trim() || undefined },
+        { onSuccess: () => setBulkDelivering(null) }
+      );
+      return;
+    }
     if (!delivering) return;
     deliverRedemption.mutate(
       { id: delivering._id, note: deliveryNote.trim() || undefined },
@@ -244,110 +259,178 @@ function AdminRedemptionsPageContent() {
         <EmptyState icon={PackageCheck} title="Bu bo'limda so'rovlar yo'q" />
       ) : (
         <>
-          <div className="overflow-hidden rounded-[20px] border border-border bg-card">
-            {data.items.map((redemption) => {
-              const reward = typeof redemption.reward === 'object' ? redemption.reward : null;
-              const student =
-                typeof redemption.student === 'object' ? (redemption.student as User) : null;
-              const rewardImage = resolveAssetUrl(reward?.image);
-              const approving =
-                approveRedemption.isPending && approveRedemption.variables === redemption._id;
+          <div className="space-y-3">
+            {data.items.map((group) => {
+              const student = group.student;
+              const pendingIds = group.redemptions
+                .filter((r) => r.status === 'pending')
+                .map((r) => r._id);
+              const approvedIds = group.redemptions
+                .filter((r) => r.status === 'approved')
+                .map((r) => r._id);
+              const groupBusy =
+                bulkRedemptions.isPending &&
+                group.redemptions.some((r) => bulkRedemptions.variables?.ids.includes(r._id));
+              const name = student?.name ?? 'Foydalanuvchi';
               return (
-                <div
-                  key={redemption._id}
-                  className="flex flex-wrap items-center gap-4 border-b border-muted px-5 py-4 last:border-0"
+                <section
+                  key={student?._id ?? group.redemptions[0]?._id}
+                  className="overflow-hidden rounded-[20px] border border-border bg-card"
                 >
-                  {rewardImage ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPreviewImage({ src: rewardImage, title: reward?.title ?? 'Mukofot' })
-                      }
-                      aria-label="Rasmni kattalashtirish"
-                      className="size-14 shrink-0 cursor-zoom-in overflow-hidden rounded-[14px] bg-muted"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={rewardImage} alt="" className="size-full object-cover" />
-                    </button>
-                  ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
-                      <Gift className="size-5" />
+                  <header className="flex flex-wrap items-center gap-3 border-b border-border bg-muted/50 px-5 py-3.5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading font-bold text-primary">
+                      {name.trim().charAt(0).toUpperCase()}
                     </span>
-                  )}
-                  <div className="min-w-0 flex-[1_1_220px]">
-                    <div className="flex flex-wrap items-center gap-x-2 font-bold">
-                      {reward?.title ?? 'Mukofot'}
-                      <span className="flex items-center gap-1 font-heading text-[13px] font-semibold text-gold-foreground">
-                        <DiamondIcon className="size-3.5" />
-                        {formatNumber(redemption.diamondsSpent)}
+                    <div className="min-w-0 flex-[1_1_200px]">
+                      <div className="truncate font-bold">{name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {[
+                          student?.grade?.number
+                            ? `${student.grade.number}-${student.grade.letter ?? ''} sinf`
+                            : null,
+                          student?.phone,
+                          student?.tarif === 'premium' ? 'Premium' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          {group.count} ta sovg&apos;a
+                        </span>
+                        ·
+                        <DiamondIcon className="size-3.5 text-gold-foreground" />
+                        <span className="font-heading font-semibold text-gold-foreground">
+                          {formatNumber(group.totalDiamonds)}
+                        </span>
                       </span>
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {[
-                        student?.name ?? 'Foydalanuvchi',
-                        student?.grade?.number
-                          ? `${student.grade.number}-${student.grade.letter ?? ''}`
-                          : null,
-                        student?.tarif === 'premium' ? 'Premium' : null,
-                        formatTashkentDateTime(redemption.createdAt),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                    <div
-                      className={cn(
-                        'mt-0.5 text-[13px]',
-                        redemption.status === 'rejected'
-                          ? 'text-destructive'
-                          : 'text-muted-foreground'
-                      )}
-                    >
-                      {statusLine(redemption)}
-                    </div>
-                  </div>
-
-                  {redemption.status === 'pending' || redemption.status === 'approved' ? (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        className="border-destructive/35 text-destructive hover:bg-destructive-soft hover:text-destructive"
-                        onClick={() => {
-                          setRejecting(redemption);
-                          setRejectReason('');
-                        }}
-                      >
-                        <X className="size-4" /> Rad etish
-                      </Button>
-                      {redemption.status === 'pending' ? (
+                      {pendingIds.length > 1 && (
                         <Button
                           className="bg-success text-success-foreground hover:bg-success/90"
-                          disabled={approving}
-                          onClick={() => approveRedemption.mutate(redemption._id)}
+                          disabled={groupBusy}
+                          onClick={() =>
+                            bulkRedemptions.mutate({ action: 'approve', ids: pendingIds })
+                          }
                         >
-                          {approving ? (
+                          {groupBusy ? (
                             <Loader2 className="size-4 animate-spin" />
                           ) : (
-                            <Check className="size-4" />
+                            <CheckCheck className="size-4" />
                           )}
-                          Tasdiqlash
+                          Hammasini tasdiqlash ({pendingIds.length})
                         </Button>
-                      ) : (
+                      )}
+                      {approvedIds.length > 1 && (
                         <Button
+                          disabled={groupBusy}
                           onClick={() => {
-                            setDelivering(redemption);
+                            setBulkDelivering({ name, ids: approvedIds });
                             setDeliveryNote('');
                           }}
                         >
-                          <PackageCheck className="size-4" /> Topshirildi
+                          <PackageCheck className="size-4" />
+                          Hammasini topshirish ({approvedIds.length})
                         </Button>
                       )}
                     </div>
-                  ) : (
-                    <StatusPill tone={redemption.status === 'delivered' ? 'success' : 'danger'}>
-                      {redemption.status === 'delivered' ? 'Topshirildi' : 'Rad etildi'}
-                    </StatusPill>
-                  )}
-                </div>
+                  </header>
+                  {group.redemptions.map((redemption) => {
+                    const reward = typeof redemption.reward === 'object' ? redemption.reward : null;
+                    const rewardImage = resolveAssetUrl(reward?.image);
+                    const approving =
+                      approveRedemption.isPending && approveRedemption.variables === redemption._id;
+                    return (
+                      <div
+                        key={redemption._id}
+                        className="flex flex-wrap items-center gap-4 border-b border-muted px-5 py-4 last:border-0"
+                      >
+                        {rewardImage ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({ src: rewardImage, title: reward?.title ?? 'Mukofot' })
+                            }
+                            aria-label="Rasmni kattalashtirish"
+                            className="size-14 shrink-0 cursor-zoom-in overflow-hidden rounded-[14px] bg-muted"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={rewardImage} alt="" className="size-full object-cover" />
+                          </button>
+                        ) : (
+                          <span className="flex size-14 shrink-0 items-center justify-center rounded-[14px] bg-muted text-muted-foreground">
+                            <Gift className="size-5" />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-[1_1_220px]">
+                          <div className="flex flex-wrap items-center gap-x-2 font-bold">
+                            {reward?.title ?? 'Mukofot'}
+                            <span className="flex items-center gap-1 font-heading text-[13px] font-semibold text-gold-foreground">
+                              <DiamondIcon className="size-3.5" />
+                              {formatNumber(redemption.diamondsSpent)}
+                            </span>
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {formatTashkentDateTime(redemption.createdAt)}
+                          </div>
+                          <div
+                            className={cn(
+                              'mt-0.5 text-[13px]',
+                              redemption.status === 'rejected'
+                                ? 'text-destructive'
+                                : 'text-muted-foreground'
+                            )}
+                          >
+                            {statusLine(redemption)}
+                          </div>
+                        </div>
+
+                        {redemption.status === 'pending' || redemption.status === 'approved' ? (
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              className="border-destructive/35 text-destructive hover:bg-destructive-soft hover:text-destructive"
+                              onClick={() => {
+                                setRejecting(redemption);
+                                setRejectReason('');
+                              }}
+                            >
+                              <X className="size-4" /> Rad etish
+                            </Button>
+                            {redemption.status === 'pending' ? (
+                              <Button
+                                className="bg-success text-success-foreground hover:bg-success/90"
+                                disabled={approving}
+                                onClick={() => approveRedemption.mutate(redemption._id)}
+                              >
+                                {approving ? (
+                                  <Loader2 className="size-4 animate-spin" />
+                                ) : (
+                                  <Check className="size-4" />
+                                )}
+                                Tasdiqlash
+                              </Button>
+                            ) : (
+                              <Button
+                                onClick={() => {
+                                  setDelivering(redemption);
+                                  setDeliveryNote('');
+                                }}
+                              >
+                                <PackageCheck className="size-4" /> Topshirildi
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <StatusPill tone={redemption.status === 'delivered' ? 'success' : 'danger'}>
+                            {redemption.status === 'delivered' ? 'Topshirildi' : 'Rad etildi'}
+                          </StatusPill>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
               );
             })}
           </div>
@@ -355,7 +438,7 @@ function AdminRedemptionsPageContent() {
             page={page}
             totalPages={data.totalPages}
             total={data.total}
-            itemLabel="so'rov"
+            itemLabel="o'quvchi"
             onPageChange={setPage}
           />
         </>
@@ -388,11 +471,28 @@ function AdminRedemptionsPageContent() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!delivering} onOpenChange={(open) => !open && setDelivering(null)}>
+      <Dialog
+        open={!!delivering || !!bulkDelivering}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDelivering(null);
+          setBulkDelivering(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Mukofot topshirildi deb belgilash</DialogTitle>
+            <DialogTitle>
+              {bulkDelivering
+                ? `${bulkDelivering.name}: ${bulkDelivering.ids.length} ta mukofot topshirildi`
+                : 'Mukofot topshirildi deb belgilash'}
+            </DialogTitle>
           </DialogHeader>
+          {bulkDelivering && (
+            <p className="text-sm text-muted-foreground">
+              O&apos;quvchining tasdiqlangan barcha sovg&apos;alari topshirildi deb belgilanadi.
+              O&apos;quvchiga bitta umumiy bildirishnoma boradi.
+            </p>
+          )}
           <Textarea
             placeholder="Topshirish haqida izoh (ixtiyoriy)"
             value={deliveryNote}
@@ -400,8 +500,13 @@ function AdminRedemptionsPageContent() {
             maxLength={500}
           />
           <DialogFooter>
-            <Button onClick={handleDeliver} disabled={deliverRedemption.isPending}>
-              {deliverRedemption.isPending && <Loader2 className="size-4 animate-spin" />}
+            <Button
+              onClick={handleDeliver}
+              disabled={deliverRedemption.isPending || bulkRedemptions.isPending}
+            >
+              {(deliverRedemption.isPending || bulkRedemptions.isPending) && (
+                <Loader2 className="size-4 animate-spin" />
+              )}
               Topshirildi deb belgilash
             </Button>
           </DialogFooter>

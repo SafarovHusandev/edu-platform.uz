@@ -27,6 +27,14 @@ const shortDate = (date: string) => {
   return `${d} ${MONTHS_SHORT[m - 1]}`;
 };
 
+const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+
+// "2026-12-10" → "Payshanba". UTC orqali hisoblanadi, brauzer vaqt zonasi kunni surib yubormasin.
+const weekday = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+};
+
 // Ko'k — loyihaning chart-1 tokeni; to'q sariq ikkala rejimda ham rang ko'rlik va
 // kontrast bo'yicha tekshirilgan (dataviz validator: light #2b44d6/#d06300, dark #668af9/#e08000)
 const activityConfig = {
@@ -133,7 +141,7 @@ function ActivityTable({ series }: { series: ActivityDay[] }) {
         <tbody>
           {[...series].reverse().map((d) => (
             <tr key={d.date} className="border-t border-border tabular-nums">
-              <td className="py-2 pr-3">{shortDate(d.date)}</td>
+              <td className="py-2 pr-3">{shortDate(d.date)}{' '}<span className="text-muted-foreground">{weekday(d.date)}</span></td>
               <td className="px-3 py-2 text-right">{formatNumber(d.logins)}</td>
               <td className="px-3 py-2 text-right">{formatNumber(d.activeUsers)}</td>
               <td className="px-3 py-2 text-right">{formatNumber(d.pageViews)}</td>
@@ -274,7 +282,14 @@ export function PlatformActivitySection({
                 interval={days > 14 ? 3 : days > 7 ? 1 : 0}
               />
               <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={44} />
-              <ChartTooltip cursor={{ stroke: 'var(--border)' }} content={<ChartTooltipContent />} />
+              <ChartTooltip cursor={{ stroke: 'var(--border)' }} content={
+                  <ChartTooltipContent
+                    labelFormatter={(value, payload) => {
+                      const date = payload?.[0]?.payload?.date as string | undefined;
+                      return date ? `${value}, ${weekday(date)}` : value;
+                    }}
+                  />
+                } />
               <ChartLegend content={<ChartLegendContent />} />
               <Line
                 dataKey="logins"

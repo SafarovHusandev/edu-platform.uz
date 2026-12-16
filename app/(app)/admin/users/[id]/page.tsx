@@ -84,7 +84,7 @@ import { ROLE_LABELS } from '@/lib/roles';
 import { useAuthStore } from '@/store/auth-store';
 import type { Role, Tarif, User } from '@/types';
 
-const ROLES: Role[] = ['student', 'teacher', 'parent', 'admin', 'superadmin'];
+const ROLES: Role[] = ['student', 'teacher', 'parent', 'director', 'admin', 'superadmin'];
 const TARIFS: Tarif[] = ['standart', 'premium'];
 const TARIF_LABELS: Record<Tarif, string> = { standart: 'Standart', premium: 'Premium' };
 const GRADE_NUMBERS = Array.from({ length: 11 }, (_, i) => String(i + 1));

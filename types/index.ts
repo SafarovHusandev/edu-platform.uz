@@ -1,4 +1,4 @@
-export type Role = "student" | "teacher" | "parent" | "admin" | "superadmin"
+export type Role = "student" | "teacher" | "parent" | "director" | "admin" | "superadmin"
 
 export interface Grade {
   number: number | null

@@ -7,6 +7,7 @@ import {
   CircleHelp,
   CircleUserRound,
   ClipboardList,
+  FileBarChart,
   Crown,
   FolderTree,
   Gift,
@@ -35,6 +36,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   student: "O'quvchi",
   teacher: "O'qituvchi",
   parent: 'Ota-ona',
+  director: 'Direktor',
   admin: 'Administrator',
   superadmin: 'Bosh administrator',
 };
@@ -43,6 +45,7 @@ export const ROLE_HOME: Record<Role, string> = {
   student: '/student',
   teacher: '/teacher',
   parent: '/parent',
+  director: '/director',
   admin: '/admin',
   superadmin: '/admin',
 };
@@ -101,6 +104,7 @@ const ADMIN_NAV: NavGroup[] = [
 ];
 
 // Superadmin: admin menyusi + Monitoring (server holati va platforma faolligi)
+// + direktor hisobotlari
 const SUPERADMIN_NAV: NavGroup[] = ADMIN_NAV.map((group, i) =>
   i === 0
     ? {
@@ -108,13 +112,33 @@ const SUPERADMIN_NAV: NavGroup[] = ADMIN_NAV.map((group, i) =>
         items: [
           group.items[0],
           { label: 'Monitoring', href: '/admin/monitoring', icon: Activity },
+          { label: 'Hisobotlar', href: '/director', icon: FileBarChart },
           ...group.items.slice(1),
         ],
       }
     : group
 );
 
+// Direktor: faqat hisobotlarni ko'radi va PDF yuklaydi (hech narsani o'zgartirmaydi)
+const DIRECTOR_NAV: NavGroup[] = [
+  {
+    items: [
+      { label: 'Umumiy hisobot', href: '/director', icon: LayoutDashboard, exact: true },
+      { label: "O'quvchilar", href: '/director/students', icon: GraduationCap },
+      { label: "O'qituvchilar", href: '/director/teachers', icon: Users },
+    ],
+  },
+  {
+    label: 'Hisob',
+    items: [
+      { label: 'Bildirishnomalar', href: '/notifications', icon: Bell, badge: 'notifications' },
+      { label: 'Profil', href: '/profile', icon: CircleUserRound },
+    ],
+  },
+];
+
 export const NAV_GROUPS: Record<Role, NavGroup[]> = {
+  director: DIRECTOR_NAV,
   student: [
     {
       items: [

@@ -18,6 +18,7 @@ const BRAND_LABEL: Record<Role, string> = {
   student: 'Edu Platform',
   teacher: "O'qituvchi",
   parent: 'Ota-ona',
+  director: 'Direktor',
   admin: 'Admin',
   superadmin: 'Admin',
 };

@@ -234,3 +234,39 @@ export function useTeacherReport(id: string, days: ReportPeriod) {
     placeholderData: (prev) => prev,
   });
 }
+
+// Sinf test jurnali: o'quvchi × test, katakda eng yaxshi natija (foiz)
+export interface ClassJournal {
+  days: number;
+  totalQuizzes: number;
+  quizzes: { _id: string; title: string }[];
+  students: {
+    _id: string;
+    name: string;
+    grade: GradeRef | null;
+    scores: Record<string, number>;
+    taken: number;
+    avg: number | null;
+  }[];
+  average: { scores: Record<string, number | null>; avg: number | null } | null;
+}
+
+export function useClassJournal(
+  filters: Pick<ReportFilters, 'days' | 'gradeNumber' | 'gradeLetter'>,
+  enabled = true
+) {
+  const { days, gradeNumber, gradeLetter } = filters;
+  return useQuery({
+    queryKey: ['reports', 'journal', days, gradeNumber, gradeLetter],
+    queryFn: async () =>
+      (
+        await api.get<{ journal: ClassJournal }>('/reports/classes/journal', {
+          days,
+          gradeNumber,
+          gradeLetter,
+        })
+      ).journal,
+    enabled: enabled && !!gradeNumber,
+    placeholderData: (prev) => prev,
+  });
+}

@@ -2,7 +2,8 @@
 
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { SearchX, Users } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { ClipboardList, SearchX, Users } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -25,7 +26,8 @@ import {
   lastLoginText,
   percent,
 } from '@/components/director/report-ui';
-import { useReportParams, useStudentReports } from '@/hooks/use-reports';
+import { ClassJournalTable } from '@/components/director/class-journal-table';
+import { useClassJournal, useReportParams, useStudentReports } from '@/hooks/use-reports';
 import { GRADE_LETTERS, GRADE_NUMBERS } from '@/lib/class-roster';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -33,9 +35,21 @@ import { cn } from '@/lib/utils';
 const triggerClass = (active: boolean) =>
   cn('h-11 w-full rounded-xl sm:w-40', active && 'border-primary/50 text-primary');
 
+type View = 'tests' | 'list';
+
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'tests', label: 'Test natijalari' },
+  { value: 'list', label: "Ro'yxat" },
+];
+
 function StudentsReport() {
   const { filters, update, periodQuery } = useReportParams();
+  const searchParams = useSearchParams();
+  // Sinf tanlanganda standart ko'rinish — test natijalari jadvali (o'quvchi × test)
+  const view: View =
+    filters.gradeNumber && searchParams.get('view') !== 'list' ? 'tests' : 'list';
   const { data, isLoading, isError, refetch } = useStudentReports(filters);
+  const journal = useClassJournal(filters, view === 'tests');
   const hasFilters = !!(filters.search || filters.gradeNumber || filters.gradeLetter);
 
   const scope = filters.gradeNumber
@@ -79,12 +93,42 @@ function StudentsReport() {
       />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <PeriodPills value={filters.days} onChange={(days) => update({ days })} />
+        <div className="flex flex-wrap gap-3">
+          <PeriodPills value={filters.days} onChange={(days) => update({ days })} />
+          {filters.gradeNumber && (
+            <div
+              role="radiogroup"
+              aria-label="Ko'rinish"
+              className="inline-flex w-fit rounded-xl bg-muted p-1"
+            >
+              {VIEWS.map((v) => (
+                <button
+                  key={v.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === v.value}
+                  onClick={() => update({ view: v.value === 'tests' ? null : v.value })}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors',
+                    view === v.value
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="flex flex-col gap-3 sm:flex-row lg:ml-auto">
           <Select
             value={filters.gradeNumber ?? 'all'}
             onValueChange={(v) =>
-              update({ gradeNumber: v === 'all' || !v ? null : v, ...(v === 'all' ? { gradeLetter: null } : {}) })
+              update({
+                gradeNumber: v === 'all' || !v ? null : v,
+                ...(v === 'all' ? { gradeLetter: null, view: null } : {}),
+              })
             }
             items={[
               { value: 'all', label: 'Barcha sinflar' },
@@ -123,19 +167,43 @@ function StudentsReport() {
               ))}
             </SelectContent>
           </Select>
-          <DebouncedSearch
-            initial={filters.search ?? ''}
-            onSearch={(search) => update({ search: search || null })}
-            delay={400}
-            placeholder="Ism yoki telefon..."
-            label="O'quvchini qidirish"
-            className="w-full sm:w-72"
-            inputClassName="h-11 rounded-xl"
-          />
+          {view === 'list' && (
+            <DebouncedSearch
+              initial={filters.search ?? ''}
+              onSearch={(search) => update({ search: search || null })}
+              delay={400}
+              placeholder="Ism yoki telefon..."
+              label="O'quvchini qidirish"
+              className="w-full sm:w-72"
+              inputClassName="h-11 rounded-xl"
+            />
+          )}
         </div>
       </div>
 
-      {isError ? (
+      {view === 'tests' ? (
+        journal.isError ? (
+          <ErrorState onRetry={() => journal.refetch()} />
+        ) : journal.isLoading || !journal.data ? (
+          <div className="h-96 animate-pulse rounded-[20px] bg-muted" />
+        ) : journal.data.students.length === 0 ? (
+          <EmptyState icon={Users} title="Bu sinfda o'quvchilar yo'q" />
+        ) : journal.data.quizzes.length === 0 ? (
+          <EmptyState
+            icon={ClipboardList}
+            title="Bu davrda test topshirilmagan"
+            description="Davrni uzaytirib ko'ring."
+          />
+        ) : (
+          <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+            <ClassJournalTable
+              journal={journal.data}
+              showGrade={!filters.gradeLetter}
+              studentHref={(id) => `/director/students/${id}${periodQuery}`}
+            />
+          </div>
+        )
+      ) : isError ? (
         <ErrorState onRetry={() => refetch()} />
       ) : isLoading ? (
         <div className="h-96 animate-pulse rounded-[20px] bg-muted" />
@@ -229,10 +297,21 @@ function StudentsReport() {
       )}
 
       <ReportNote>
-        <span className="mt-4 block">
-          Testlar, o&apos;rtacha ball va faol kunlar tanlangan davr uchun ({formatNumber(filters.days)}{' '}
-          kun). Kurslar va o&apos;zlashtirish — hozirgi holat.
-        </span>
+        {view === 'tests' ? (
+          <span className="mt-4 block">
+            Katakda — o&apos;quvchining shu testdagi eng yaxshi natijasi (foiz), «—» — topshirmagan.
+            Umumiy ball — topshirgan testlari o&apos;rtachasi. Davr: {formatNumber(filters.days)} kun
+            {journal.data && journal.data.totalQuizzes > journal.data.quizzes.length
+              ? `; jadvalda oxirgi ${journal.data.quizzes.length} ta test (jami ${journal.data.totalQuizzes} ta)`
+              : ''}
+            .
+          </span>
+        ) : (
+          <span className="mt-4 block">
+            Testlar, o&apos;rtacha ball va faol kunlar tanlangan davr uchun (
+            {formatNumber(filters.days)}&nbsp;kun). Kurslar va o&apos;zlashtirish — hozirgi holat.
+          </span>
+        )}
       </ReportNote>
     </div>
   );

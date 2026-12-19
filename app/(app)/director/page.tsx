@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { School } from 'lucide-react';
+import { FileDown, School } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   DashboardGreeting,
   SectionCard,
@@ -12,7 +13,10 @@ import {
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import {
-  PdfButton,
+  ClassDownloadMenu,
+  ReportDownloadDialog,
+} from '@/components/director/report-download-dialog';
+import {
   PeriodPills,
   ReportNote,
   ReportTable,
@@ -25,6 +29,7 @@ function DirectorOverview() {
   const { filters, update, periodQuery } = useReportParams();
   const { data, isLoading, isError, refetch } = useReportOverview(filters.days);
   const totals = data?.totals;
+  const [downloadOpen, setDownloadOpen] = useState(false);
 
   const studentsLink = (row: ReportClassRow) => {
     const params = new URLSearchParams(periodQuery.replace(/^\?/, ''));
@@ -44,11 +49,10 @@ function DirectorOverview() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <PeriodPills value={filters.days} onChange={(days) => update({ days })} />
-            <PdfButton
-              path="/reports/overview/export"
-              params={{ days: filters.days }}
-              fallbackName="maktab-hisoboti.pdf"
-            />
+            <Button variant="outline" onClick={() => setDownloadOpen(true)} disabled={!data}>
+              <FileDown className="size-4" />
+              Yuklab olish
+            </Button>
           </div>
         }
       />
@@ -144,6 +148,16 @@ function DirectorOverview() {
                     align: 'right',
                     render: (r) => formatNumber(r.certificates),
                   },
+                  {
+                    key: 'download',
+                    label: 'Yuklab olish',
+                    hideLabel: true,
+                    align: 'right',
+                    render: (r) =>
+                      r.grade ? (
+                        <ClassDownloadMenu grade={r.grade} label={r.label} days={filters.days} />
+                      ) : null,
+                  },
                 ]}
               />
             )}
@@ -152,9 +166,20 @@ function DirectorOverview() {
           <ReportNote>
             Testlar, o&apos;rtacha ball va faollik tanlangan davr uchun hisoblanadi. Faol —
             shu davrda saytga kamida bir marta kirgan. Kurs o&apos;zlashtirish va sertifikatlar —
-            hozirgi holat. Sinf nomini bossangiz, o&apos;sha sinf o&apos;quvchilari ochiladi.
+            hozirgi holat. Sinf nomini bossangiz, o&apos;sha sinf o&apos;quvchilari ochiladi; qator
+            oxiridagi tugma shu sinf natijalari yoki test jurnalini PDF yoki Excel&apos;da yuklab beradi.
           </ReportNote>
         </>
+      )}
+
+      {data && (
+        <ReportDownloadDialog
+          key={filters.days}
+          open={downloadOpen}
+          onOpenChange={setDownloadOpen}
+          classes={data.classes}
+          days={filters.days}
+        />
       )}
     </div>
   );

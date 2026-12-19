@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SectionCard, StatGrid, StatTile, StatusPill } from '@/components/dashboard/dashboard-ui';
 import {
-  PdfButton,
+  ExportMenu,
   PeriodPills,
   ReportNote,
   ReportTable,
@@ -35,10 +35,10 @@ function StudentReportView({ id }: { id: string }) {
         }
         backHref={`/director/students${periodQuery}`}
         actions={
-          <PdfButton
+          <ExportMenu
             path={`/reports/students/${id}/export`}
             params={{ days: filters.days }}
-            fallbackName="oquvchi-hisoboti.pdf"
+            fallbackName="oquvchi-hisoboti"
           />
         }
       />

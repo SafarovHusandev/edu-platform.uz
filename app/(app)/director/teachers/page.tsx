@@ -10,7 +10,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { DebouncedSearch } from '@/components/ui/debounced-search';
 import {
-  PdfButton,
+  ExportMenu,
   PeriodPills,
   ReportNote,
   ReportTable,
@@ -30,10 +30,10 @@ function TeachersReport() {
         description="Yaratgan kontenti, o'quvchilari natijasi va faollik"
         backHref={`/director${periodQuery}`}
         actions={
-          <PdfButton
+          <ExportMenu
             path="/reports/teachers/export"
             params={{ days: filters.days, search: filters.search }}
-            fallbackName="oqituvchilar.pdf"
+            fallbackName="oqituvchilar"
           />
         }
       />

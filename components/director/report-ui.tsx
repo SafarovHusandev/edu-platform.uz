@@ -1,9 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { FileDown, Loader2 } from 'lucide-react';
+import { ChevronDown, FileDown, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ApiError, downloadFile, type QueryParams } from '@/lib/api-client';
 import { formatTashkentDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -47,37 +53,79 @@ export function PeriodPills({
   );
 }
 
-// Backend tayyorlagan PDF'ni yuklab oladi
-export function PdfButton({
+export type ExportFormat = 'pdf' | 'xlsx';
+
+export const FORMAT_LABELS: Record<ExportFormat, string> = { pdf: 'PDF', xlsx: 'Excel' };
+
+// Backend tayyorlagan hisobotni (PDF yoki Excel) yuklab oladi.
+// fallbackName — kengaytmasiz; odatda nomni backend Content-Disposition'da beradi.
+export function useReportDownload() {
+  const [pending, setPending] = useState(false);
+
+  async function download(
+    path: string,
+    params: QueryParams | undefined,
+    fallbackName: string,
+    format: ExportFormat
+  ) {
+    setPending(true);
+    try {
+      await downloadFile(path, { ...params, format }, `${fallbackName}.${format}`);
+      toast.success(`${FORMAT_LABELS[format]} yuklab olindi`);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : 'Hisobotni tayyorlashda xatolik yuz berdi'
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return { download, pending };
+}
+
+export function FormatIcon({ format, className }: { format: ExportFormat; className?: string }) {
+  return format === 'xlsx' ? (
+    <FileSpreadsheet className={cn('text-emerald-600', className)} />
+  ) : (
+    <FileText className={cn('text-red-600', className)} />
+  );
+}
+
+// "Yuklab olish ▾" — PDF yoki Excel
+export function ExportMenu({
   path,
   params,
   fallbackName,
-  label = 'PDF yuklab olish',
+  label = 'Yuklab olish',
 }: {
   path: string;
   params?: QueryParams;
   fallbackName: string;
   label?: string;
 }) {
-  const [loading, setLoading] = useState(false);
-
-  async function handleClick() {
-    setLoading(true);
-    try {
-      await downloadFile(path, params, fallbackName);
-      toast.success('PDF yuklab olindi');
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : 'PDF tayyorlashda xatolik yuz berdi');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { download, pending } = useReportDownload();
 
   return (
-    <Button variant="outline" onClick={handleClick} disabled={loading}>
-      {loading ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
-      {label}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" disabled={pending} />}>
+        {pending ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
+        {label}
+        <ChevronDown className="size-4 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {(['pdf', 'xlsx'] as const).map((format) => (
+          <DropdownMenuItem
+            key={format}
+            onClick={() => download(path, params, fallbackName, format)}
+            className="gap-2 px-2 py-2"
+          >
+            <FormatIcon format={format} />
+            {format === 'pdf' ? 'PDF — chop etish uchun' : 'Excel (.xlsx)'}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -96,6 +144,8 @@ export interface ReportColumn<T> {
   align?: 'left' | 'right';
   // Kichik ekranlarda ham ko'rinib turadigan ustun (ism) — chapga yopishadi
   sticky?: boolean;
+  // Sarlavha faqat ekran o'quvchilar uchun (masalan, amallar ustuni)
+  hideLabel?: boolean;
   render: (row: T) => React.ReactNode;
 }
 
@@ -127,7 +177,7 @@ export function ReportTable<T>({
                   c.sticky && 'sticky left-0 bg-card'
                 )}
               >
-                {c.label}
+                {c.hideLabel ? <span className="sr-only">{c.label}</span> : c.label}
               </th>
             ))}
           </tr>

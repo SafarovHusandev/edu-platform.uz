@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { SectionCard, StatGrid, StatTile, StatusPill } from '@/components/dashboard/dashboard-ui';
 import {
-  PdfButton,
+  ExportMenu,
   PeriodPills,
   ReportNote,
   ReportTable,
@@ -30,10 +30,10 @@ function TeacherReportView({ id }: { id: string }) {
         description={t ? `${t.phone} · oxirgi kirish: ${lastLoginText(t.lastLogin)}` : undefined}
         backHref={`/director/teachers${periodQuery}`}
         actions={
-          <PdfButton
+          <ExportMenu
             path={`/reports/teachers/${id}/export`}
             params={{ days: filters.days }}
-            fallbackName="oqituvchi-hisoboti.pdf"
+            fallbackName="oqituvchi-hisoboti"
           />
         }
       />

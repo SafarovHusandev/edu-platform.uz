@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  PdfButton,
+  ExportMenu,
   PeriodPills,
   ReportNote,
   ReportTable,
@@ -49,7 +49,7 @@ function StudentsReport() {
         description={`${scope} · test natijalari, kurslar va faollik`}
         backHref={`/director${periodQuery}`}
         actions={
-          <PdfButton
+          <ExportMenu
             path="/reports/students/export"
             params={{
               days: filters.days,
@@ -57,7 +57,7 @@ function StudentsReport() {
               gradeNumber: filters.gradeNumber,
               gradeLetter: filters.gradeLetter,
             }}
-            fallbackName="oquvchilar.pdf"
+            fallbackName="oquvchilar"
           />
         }
       />

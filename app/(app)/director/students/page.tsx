@@ -49,16 +49,32 @@ function StudentsReport() {
         description={`${scope} · test natijalari, kurslar va faollik`}
         backHref={`/director${periodQuery}`}
         actions={
-          <ExportMenu
-            path="/reports/students/export"
-            params={{
-              days: filters.days,
-              search: filters.search,
-              gradeNumber: filters.gradeNumber,
-              gradeLetter: filters.gradeLetter,
-            }}
-            fallbackName="oquvchilar"
-          />
+          <>
+            <ExportMenu
+              path="/reports/students/export"
+              params={{
+                days: filters.days,
+                search: filters.search,
+                gradeNumber: filters.gradeNumber,
+                gradeLetter: filters.gradeLetter,
+              }}
+              fallbackName="oquvchilar"
+              label={filters.gradeNumber ? "Ro'yxat" : 'Yuklab olish'}
+            />
+            {/* Sinf tanlanganda: har bir o'quvchining har bir testdagi natijasi (test jurnali) */}
+            {filters.gradeNumber && (
+              <ExportMenu
+                path="/reports/classes/journal/export"
+                params={{
+                  days: filters.days,
+                  gradeNumber: filters.gradeNumber,
+                  gradeLetter: filters.gradeLetter,
+                }}
+                fallbackName={`test-jurnali-${filters.gradeNumber}${filters.gradeLetter ?? ''}`}
+                label="Test natijalari"
+              />
+            )}
+          </>
         }
       />
 

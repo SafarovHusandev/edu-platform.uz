@@ -27,6 +27,7 @@ import {
   percent,
 } from '@/components/director/report-ui';
 import { ClassJournalTable } from '@/components/director/class-journal-table';
+import { JournalDownloadButton } from '@/components/director/journal-download-dialog';
 import { useClassJournal, useReportParams, useStudentReports } from '@/hooks/use-reports';
 import { GRADE_LETTERS, GRADE_NUMBERS } from '@/lib/class-roster';
 import { formatNumber } from '@/lib/format';
@@ -76,18 +77,7 @@ function StudentsReport() {
               label={filters.gradeNumber ? "Ro'yxat" : 'Yuklab olish'}
             />
             {/* Sinf tanlanganda: har bir o'quvchining har bir testdagi natijasi (test jurnali) */}
-            {filters.gradeNumber && (
-              <ExportMenu
-                path="/reports/classes/journal/export"
-                params={{
-                  days: filters.days,
-                  gradeNumber: filters.gradeNumber,
-                  gradeLetter: filters.gradeLetter,
-                }}
-                fallbackName={`test-jurnali-${filters.gradeNumber}${filters.gradeLetter ?? ''}`}
-                label="Test natijalari"
-              />
-            )}
+            {filters.gradeNumber && <JournalDownloadButton filters={filters} />}
           </>
         }
       />

@@ -47,14 +47,14 @@ export function LandingHero() {
     <SectionShell className="flex flex-wrap items-center gap-10 pt-12 pb-12 sm:pt-[72px] sm:pb-14 lg:gap-14">
       <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-6">
         <span className="self-start rounded-full bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary">
-          1–11-sinf o&apos;quvchilari uchun
+          Xususiy maktablar uchun · 1–11-sinf
         </span>
         <h1 className="font-heading text-4xl leading-[1.1] font-bold tracking-tight sm:text-[52px]">
-          O&apos;qing, test yeching, olmos to&apos;plang — mukofot oling
+          Maktabingiz uchun testlar, jonli darslar va hisobotlar
         </h1>
         <p className="max-w-[520px] text-lg leading-relaxed text-muted-foreground sm:text-[19px]">
-          Kurslar, bepul kitoblar va sinfingizga moslangan testlar bir joyda. Har bir muvaffaqiyat
-          olmos keltiradi, olmoslar esa haqiqiy mukofotlarga almashtiriladi.
+          O&apos;qituvchi test tuzadi va darsni jonli o&apos;tadi, o&apos;quvchi olmos to&apos;plab
+          mukofot oladi, direktor va ota-ona natijani ko&apos;rib turadi.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button size="lg" className="h-[52px] px-6 text-base" render={<Link href="/register" />}>
@@ -71,6 +71,12 @@ export function LandingHero() {
             <Send className="size-4.5 text-[#229ED9]" /> Telegram orqali kirish
           </Button>
         </div>
+        <Link
+          href="/#maktablar"
+          className="self-start text-[15px] font-semibold text-primary hover:underline"
+        >
+          Maktabingiz uchun demo so&apos;rang →
+        </Link>
         <p className="text-sm text-muted-foreground">
           Ro&apos;yxatdan o&apos;tgach, hisobingizni administrator tasdiqlaydi.
         </p>
@@ -217,7 +223,8 @@ export function LandingSteps() {
 }
 
 export function LandingCourses({ courses }: { courses: Course[] }) {
-  if (courses.length === 0) return null;
+  // Bir-ikkita kurs bilan bo'lim bo'sh ko'rinadi — 3 ta to'liq kurs yig'ilguncha yashirin
+  if (courses.length < 3) return null;
   return (
     <SectionShell className="pt-6 pb-14">
       <SectionHeading

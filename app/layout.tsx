@@ -10,6 +10,7 @@ import NextTopLoader from 'nextjs-toploader';
 import Script from 'next/script';
 import { TelegramWebAppGate } from '@/components/auth/telegram-webapp-gate';
 import { TgWebBackButton } from '@/components/tg/tg-web-back-button';
+import { SITE_URL } from '@/lib/config';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 
 const onest = Onest({
@@ -30,12 +31,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Edu Platform — zamonaviy ta'lim platformasi",
     template: '%s · Edu Platform',
   },
   description:
     "Edu Platform — kurslar, testlar, kitoblar, sertifikatlar va mukofotlar bilan zamonaviy o'quv platformasi.",
+  // Sarlavha va tavsif har sahifaning o'zinikidan olinadi
+  openGraph: { type: 'website', siteName: 'Edu Platform', locale: 'uz_UZ' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({

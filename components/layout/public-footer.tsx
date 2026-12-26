@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { TELEGRAM_BOT_USERNAME, TELEGRAM_CHANNEL_URL } from '@/lib/config';
 
 const LINKS = [
+  { label: 'Maktablar uchun', href: '/#maktablar' },
   { label: 'Kurslar', href: '/courses' },
   { label: 'Kitoblar', href: '/books' },
   { label: 'Homiylik', href: '/donate' },

@@ -925,3 +925,48 @@
     animation: none;
   }
 }
+
+/* Yuklanish sahifasi (components/layout/splash-screen.tsx) */
+.splash-content {
+  animation: splash-in 0.35s ease-out 0.15s both;
+}
+/* Haqiqiy foiz noma'lum: chiziq tez boshlanib, oxiriga yetmasdan sekinlashadi */
+.splash-bar {
+  transform: translateX(-8%);
+  animation: splash-bar 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+.splash-cap {
+  animation: splash-float 2.4s ease-in-out infinite;
+}
+.splash-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splash-twinkle 1.8s ease-in-out infinite;
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes splash-bar {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes splash-float {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes splash-twinkle {
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-cap,
+  .splash-star {
+    animation: none;
+  }
+}

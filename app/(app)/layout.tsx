@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { SidebarNav } from '@/components/layout/sidebar-nav';
 import { AppTopbar } from '@/components/layout/app-topbar';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
+import { SplashScreen } from '@/components/layout/splash-screen';
 import { MOBILE_NAV } from '@/lib/roles';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
@@ -21,11 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [isHydrated, user, router]);
 
   if (!user) {
-    return (
-      <div className="flex min-h-svh items-center justify-center">
-        <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
+    return <SplashScreen />;
   }
 
   const hasBottomNav = !!MOBILE_NAV[user.role];

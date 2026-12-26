@@ -83,7 +83,7 @@ const FEATURES: Record<PlanAudience, FeatureRow[]> = {
     },
     {
       icon: ClipboardList,
-      standard: 'Haftasiga 1 ta yangi testni faollashtirish',
+      standard: 'Haftasiga 2 ta yangi testni faollashtirish',
       premium: 'Yangi testlarni cheklovsiz faollashtirish',
       differs: true,
     },

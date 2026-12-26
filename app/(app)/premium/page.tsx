@@ -125,7 +125,7 @@ export default function PremiumPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-col items-center gap-3 text-center">
         <h1 className="font-heading text-2xl font-semibold sm:text-[26px]">Tarifingizni tanlang</h1>
         <p className="max-w-xl text-muted-foreground">
@@ -206,7 +206,9 @@ export default function PremiumPage() {
                           key={option.value}
                           className={cn(
                             'flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 p-3.5 transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
-                            active ? 'border-primary bg-primary-soft/60' : 'border-border hover:border-primary/40',
+                            active
+                              ? 'border-primary bg-primary-soft/60'
+                              : 'border-border hover:border-primary/40',
                             option.disabled && 'cursor-not-allowed opacity-55 hover:border-border'
                           )}
                         >
@@ -222,19 +224,25 @@ export default function PremiumPage() {
                           <span
                             className={cn(
                               'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                              active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                              active
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground'
                             )}
                           >
                             <option.icon className="size-5" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold">{option.title}</span>
-                            <span className="block text-sm text-muted-foreground">{option.note}</span>
+                            <span className="block text-sm text-muted-foreground">
+                              {option.note}
+                            </span>
                           </span>
                           <span
                             className={cn(
                               'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
-                              active ? 'border-primary bg-primary text-primary-foreground' : 'border-border'
+                              active
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border'
                             )}
                           >
                             {active && <Check className="size-3" strokeWidth={3} />}
@@ -268,7 +276,10 @@ export default function PremiumPage() {
                       <Button
                         type="button"
                         variant={promoApplied ? 'secondary' : 'outline'}
-                        className={cn('h-11 shrink-0', promoApplied && 'bg-success-soft text-success')}
+                        className={cn(
+                          'h-11 shrink-0',
+                          promoApplied && 'bg-success-soft text-success'
+                        )}
                         onClick={() => setAppliedCode(promoCode.trim() || undefined)}
                         disabled={!promoCode.trim() || promoPreview.isFetching}
                       >
@@ -338,7 +349,9 @@ export default function PremiumPage() {
                 </dl>
                 <div className="flex items-baseline justify-between gap-3 border-t border-border pt-4">
                   <span className="font-semibold">Jami</span>
-                  <span className="font-heading text-2xl font-bold whitespace-nowrap">{formatPrice(total)}</span>
+                  <span className="font-heading text-2xl font-bold whitespace-nowrap">
+                    {formatPrice(total)}
+                  </span>
                 </div>
 
                 <Button

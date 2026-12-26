@@ -4,6 +4,8 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
 import { refreshCurrentUser } from '@/hooks/use-auth';
+import { notifyPremiumRequired } from '@/lib/notify-premium';
+import { useAuthStore } from '@/store/auth-store';
 import type {
   Attempt,
   AttemptAnswer,
@@ -107,6 +109,28 @@ export function useAllMyQuizzes() {
   });
 }
 
+// Standart tarifda haftasiga `limit` ta yangi test faollashtiriladi. Premium va admin
+// uchun unlimited: true. resetsAt — keyingi dushanba 00:00 (Toshkent).
+export interface QuizActivationUsage {
+  unlimited: boolean;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  resetsAt: string;
+}
+
+export function useQuizActivationUsage() {
+  const role = useAuthStore((s) => s.user?.role);
+  return useQuery({
+    // 'quizzes' prefiksi: test yangilanganda hisob ham qayta olinadi
+    queryKey: ['quizzes', 'activation-usage'],
+    queryFn: async () =>
+      (await api.get<{ usage: QuizActivationUsage }>('/quizzes/activation-usage')).usage,
+    enabled: role === 'teacher',
+    retry: false,
+  });
+}
+
 export function useQuiz(id: string | undefined) {
   return useQuery({
     queryKey: ['quiz', id],
@@ -187,7 +211,15 @@ export function useUpdateQuiz() {
       queryClient.invalidateQueries({ queryKey: ['quiz-answers', variables.id] });
       toast.success('Test yangilandi');
     },
-    onError: (error) => toast.error(errorMessage(error, 'Testni yangilashda xatolik')),
+    onError: (error) => {
+      // Haftalik faollashtirish limiti tugagan
+      if (error instanceof ApiError && error.code === 'PREMIUM_REQUIRED') {
+        notifyPremiumRequired(error.message);
+        queryClient.invalidateQueries({ queryKey: ['quizzes', 'activation-usage'] });
+        return;
+      }
+      toast.error(errorMessage(error, 'Testni yangilashda xatolik'));
+    },
   });
 }
 

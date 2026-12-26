@@ -3,6 +3,7 @@
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ActivationLimitNote } from '@/components/quizzes/activation-limit';
 import { TgGradePicker } from '@/components/tg/tg-grade-picker';
 import { TgMainButton, TgSecondaryButton } from '@/components/tg/tg-main-button';
 import {
@@ -254,6 +255,8 @@ export default function TgQuizEditPage({ params }: { params: Promise<{ id: strin
           Test tayyor — «Faollashtirish» tugmasi bilan o&apos;quvchilarga oching.
         </div>
       )}
+
+      {!data.isActive && <ActivationLimitNote />}
 
       {data.isActive && (
         <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3">

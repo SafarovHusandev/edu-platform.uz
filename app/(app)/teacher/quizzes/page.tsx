@@ -27,6 +27,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { StatusPill, type StatusPillTone } from '@/components/dashboard/dashboard-ui';
+import { ActivationLimitNote } from '@/components/quizzes/activation-limit';
 import { ShareQuizDialog } from '@/components/quizzes/quiz-share-dialogs';
 import { useDeleteQuiz, useQuizShares, useQuizzesMy } from '@/hooks/use-quizzes';
 import { useDismissedBanner } from '@/hooks/use-dismissed-banner';
@@ -237,6 +238,8 @@ export default function TeacherQuizzesPage() {
           <span className="text-sm font-semibold text-primary">Ko&apos;rish →</span>
         </Link>
       )}
+
+      <ActivationLimitNote />
 
       {anyCapped && !nudgeDismissed && (
         <div className="flex flex-col items-start gap-3 rounded-[18px] bg-gold-soft p-4 sm:flex-row sm:items-center sm:justify-between">

@@ -47,6 +47,7 @@ import {
   QuestionFormDialog,
   type QuestionFormValues,
 } from '@/components/quizzes/question-form-dialog';
+import { ActivationLimitNote } from '@/components/quizzes/activation-limit';
 import { ImportQuestionsDialog } from '@/components/quizzes/import-questions-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -448,6 +449,8 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
           </span>
         </div>
       )}
+
+      {!quiz.isActive && <ActivationLimitNote />}
 
       {hasCappedAttempts && !nudgeDismissed && (
         <div className="flex flex-col items-start gap-3 rounded-2xl bg-gold-soft p-4 sm:flex-row sm:items-center sm:justify-between">

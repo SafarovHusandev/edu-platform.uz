@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { ArrowLeft, Crown } from 'lucide-react';
-import { toast } from 'sonner';
 import { boardButton } from '@/components/super-teacher/board-layout';
 import { useToolUsage, type LimitedTool } from '@/hooks/use-tool-usage';
 import { formatDate } from '@/lib/format';
@@ -11,13 +10,8 @@ import { cn } from '@/lib/utils';
 const FALLBACK_MESSAGE =
   "Bu oy uchun bepul foydalanishlar tugadi. Cheklovsiz ishlatish uchun Premium oling";
 
-// Oddiy sahifalarda (ro'yxat, muharrir): xabar + "Premium olish" tugmasi
-export function notifyPremiumRequired(message?: string) {
-  toast.error(message || FALLBACK_MESSAGE, {
-    duration: 10000,
-    action: { label: 'Premium olish', onClick: () => window.location.assign('/premium') },
-  });
-}
+// Oddiy sahifalarda (ro'yxat, muharrir) ishlatiladi
+export { notifyPremiumRequired } from '@/lib/notify-premium';
 
 // Doska rejimidagi sahifalar uchun (BoardLayout ichida) to'liq ekran
 export function BoardPremiumRequired({ message, backHref }: { message?: string; backHref: string }) {

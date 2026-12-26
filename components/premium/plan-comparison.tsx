@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  ClipboardList,
   Crown,
   Gem,
   Gift,
@@ -39,7 +40,7 @@ interface FeatureRow {
 }
 
 // Faqat backendda haqiqatan tarifga bog'liq farqlar (utils/diamonds.js, daily-spin,
-// rewards.premiumOnly, quiz maxAttempts, tool-usage limiti) — yangi imtiyoz qo'shilsa shu yerga
+// rewards.premiumOnly, quiz maxAttempts, haftalik faollashtirish (config/quizRules.js), tool-usage limiti) — yangi imtiyoz qo'shilsa shu yerga
 const FEATURES: Record<PlanAudience, FeatureRow[]> = {
   student: [
     {
@@ -78,6 +79,12 @@ const FEATURES: Record<PlanAudience, FeatureRow[]> = {
       icon: Presentation,
       standard: 'Jonli viktorina, Tez yoz, Interaktiv dars — har biri oyiga 3 marta',
       premium: 'Jonli viktorina, Tez yoz, Interaktiv dars — cheklovsiz',
+      differs: true,
+    },
+    {
+      icon: ClipboardList,
+      standard: 'Haftasiga 1 ta yangi testni faollashtirish',
+      premium: 'Yangi testlarni cheklovsiz faollashtirish',
       differs: true,
     },
     {

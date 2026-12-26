@@ -1,7 +1,7 @@
 import { FileDown, Phone, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SUPER_TEACHER_MODULES } from '@/components/super-teacher/modules';
-import { CONTACT_PHONE, CONTACT_PHONE_LABEL } from '@/lib/config';
+import { CONTACT_PHONE, CONTACT_PHONE_LABEL, CONTACT_TELEGRAM_URL } from '@/lib/config';
 import { cn } from '@/lib/utils';
 
 const FEATURED = ['live-quiz', 'zakovat', 'typing', 'lessons'];
@@ -115,7 +115,7 @@ export function LandingSchools() {
               size="lg"
               className="h-[52px] px-6 text-base"
               render={
-                <a href={`https://t.me/${CONTACT_PHONE}`} target="_blank" rel="noreferrer" />
+                <a href={CONTACT_TELEGRAM_URL} target="_blank" rel="noreferrer" />
               }
             >
               <Send className="size-4.5" /> Demo so&apos;rash

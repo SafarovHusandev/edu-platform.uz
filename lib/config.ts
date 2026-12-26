@@ -12,7 +12,8 @@ export const TELEGRAM_CHANNEL_URL = 'https://t.me/edu_Platform_Uz';
 // Saytning asosiy manzili — sitemap, robots va ulashish (Open Graph) havolalari uchun
 export const SITE_URL = 'https://edu-platform.uz';
 
-// Maktablar demo so'raydigan raqam (ofertadagi rasmiy telefon)
+// Maktablar demo so'raydigan aloqa: Telegram akkaunt va ofertadagi rasmiy telefon
+export const CONTACT_TELEGRAM_URL = 'https://t.me/Safarov_KH';
 export const CONTACT_PHONE = '+998906762920';
 export const CONTACT_PHONE_LABEL = '+998 90 676 29 20';
 

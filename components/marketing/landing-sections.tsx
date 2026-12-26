@@ -77,12 +77,7 @@ export function LandingHero() {
             <Send className="size-4.5 text-[#229ED9]" /> Telegram orqali kirish
           </Button>
         </div>
-        <Link
-          href="/#maktablar"
-          className="self-start text-[15px] font-semibold text-primary hover:underline"
-        >
-          Maktabingiz uchun demo so&apos;rang →
-        </Link>
+
         <p className="text-sm text-muted-foreground">
           Ro&apos;yxatdan o&apos;tgach, hisobingizni administrator tasdiqlaydi.
         </p>

@@ -22,7 +22,6 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/dashboard/dashboard-ui';
-import { QuizTrendChart } from '@/components/dashboard/quiz-trend-chart';
 import { useAllMyQuizzes } from '@/hooks/use-quizzes';
 import {
   useTeacherQuizTrends,
@@ -175,65 +174,22 @@ export default function TeacherStatsPage() {
             <StatTile
               label="O'tish darajasi"
               value={percentText(result?.passRate)}
-              hint={
-                trends ? (
-                  <PreviousHint
-                    days={trends.days}
-                    current={trends.summary.passRate}
-                    previous={trends.previous.passRate}
-                    suffix="%"
-                  />
-                ) : (
-                  "o'tish balini olgan urinishlar"
-                )
-              }
+              hint="o'tish balini olgan urinishlar"
               loading={resultsLoading}
             />
             <StatTile
               label="O'rtacha ball"
               value={percentText(result?.avgScore)}
-              hint={
-                trends ? (
-                  <PreviousHint
-                    days={trends.days}
-                    current={trends.summary.avgScore}
-                    previous={trends.previous.avgScore}
-                    suffix="%"
-                  />
-                ) : (
-                  "barcha testlar bo'yicha"
-                )
-              }
+              hint="barcha testlar bo'yicha"
               loading={resultsLoading}
             />
             <StatTile
               label="Urinishlar"
               value={formatNumber(result?.attempts ?? 0)}
-              hint={
-                trends ? (
-                  <PreviousHint
-                    days={trends.days}
-                    current={trends.summary.attempts}
-                    previous={trends.previous.attempts}
-                    suffix=" ta"
-                  />
-                ) : (
-                  `${formatNumber(stats?.quizzes.totalQuizzes ?? 0)} ta testda`
-                )
-              }
+              hint={`${formatNumber(trends?.quizzes.length ?? stats?.quizzes.totalQuizzes ?? 0)} ta testda`}
               loading={resultsLoading}
             />
           </StatGrid>
-
-          {days && (
-            <SectionCard title="Natijalar qanday o'zgardi">
-              {trends ? (
-                <QuizTrendChart trends={trends} />
-              ) : (
-                <div className="h-[300px] animate-pulse rounded-xl bg-muted" />
-              )}
-            </SectionCard>
-          )}
         </>
       )}
 
@@ -301,34 +257,6 @@ export default function TeacherStatsPage() {
         </SectionCard>
       )}
     </div>
-  );
-}
-
-// Oldingi xuddi shunday davr bilan taqqoslash: "↑ oldingi 30 kunda 71%"
-function PreviousHint({
-  days,
-  current,
-  previous,
-  suffix,
-}: {
-  days: number;
-  current: number | null;
-  previous: number | null;
-  suffix: string;
-}) {
-  if (previous === null) return <>oldingi {days} kunda natija yo&apos;q</>;
-  const diff = current === null ? 0 : current - previous;
-  return (
-    <>
-      {diff !== 0 && (
-        <span className={cn('font-bold', diff > 0 ? 'text-success' : 'text-destructive')}>
-          <span aria-hidden>{diff > 0 ? '↑' : '↓'} </span>
-          <span className="sr-only">{diff > 0 ? "O'sdi: " : 'Pasaydi: '}</span>
-        </span>
-      )}
-      oldingi {days} kunda {formatNumber(previous)}
-      {suffix}
-    </>
   );
 }
 

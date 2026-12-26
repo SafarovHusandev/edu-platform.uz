@@ -40,6 +40,40 @@ export function useTeacherStats() {
   })
 }
 
+export type QuizTrendDays = 7 | 30 | 90
+
+// Urinish bo'lmasa avgScore va passRate — null
+export interface QuizPeriodResult {
+  attempts: number
+  avgScore: number | null
+  passRate: number | null
+}
+
+// from/to — Toshkent kunlari ("2026-12-04"); kunlik nuqtada ikkalasi bir xil
+export type QuizTrendPoint = QuizPeriodResult & { from: string; to: string }
+
+export interface QuizTrends {
+  days: QuizTrendDays
+  bucket: "day" | "week"
+  summary: QuizPeriodResult
+  previous: QuizPeriodResult
+  timeline: QuizTrendPoint[]
+  // Faqat shu davrda ishlangan testlar
+  quizzes: (QuizPeriodResult & { quiz: string })[]
+}
+
+// days berilmasa (butun davr) so'rov yuborilmaydi
+export function useTeacherQuizTrends(days: QuizTrendDays | null) {
+  return useQuery({
+    queryKey: ["teacher-stats", "quizzes", days],
+    queryFn: async () => {
+      const res = await api.get<{ trends: QuizTrends }>("/stats/teacher/quizzes", { days: days! })
+      return res.trends
+    },
+    enabled: days !== null,
+  })
+}
+
 // Ochiq — istalgan login qilgan foydalanuvchi (student/teacher/admin) ko'ra oladi,
 // o'quvchilar reytingi bilan bir xil ochiqlik darajasida.
 export function useTopTeachers(page = 1, limit = 10, options: { enabled?: boolean } = {}) {

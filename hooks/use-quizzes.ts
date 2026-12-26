@@ -89,6 +89,24 @@ export function useQuizzesMy(filters: MyQuizFilters = {}) {
   });
 }
 
+// O'qituvchining barcha testlari (statistika uchun: saralash va filtr butun ro'yxat bo'yicha).
+// Backend bir so'rovda ko'pi bilan 100 ta qaytaradi — qolgan sahifalar ketidan olinadi.
+export function useAllMyQuizzes() {
+  return useQuery({
+    queryKey: ['quizzes', 'my', 'all'],
+    queryFn: async () => {
+      const fetchPage = (page: number) =>
+        api.get<Paginated<Quiz> | { quizzes: Quiz[] }>('/quizzes/my', { page, limit: 100 });
+      const first = await fetchPage(1);
+      if (!('items' in first)) return first.quizzes ?? [];
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => fetchPage(i + 2))
+      );
+      return [first, ...rest].flatMap((res) => ('items' in res ? res.items : res.quizzes));
+    },
+  });
+}
+
 export function useQuiz(id: string | undefined) {
   return useQuery({
     queryKey: ['quiz', id],

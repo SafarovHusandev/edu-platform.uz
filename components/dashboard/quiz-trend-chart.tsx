@@ -1,7 +1,13 @@
 'use client';
 
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  type ChartConfig,
+} from '@/components/ui/chart';
 import { formatNumber } from '@/lib/format';
 import type { QuizTrendPoint, QuizTrends } from '@/hooks/use-stats';
 
@@ -22,7 +28,13 @@ const MONTHS_SHORT = [
 
 const chartConfig = {
   avgScore: { label: "O'rtacha ball", color: 'var(--chart-1)' },
+  passRate: {
+    label: "O'tish darajasi",
+    theme: { light: 'oklch(0.62 0.17 55)', dark: 'oklch(0.69 0.16 62)' },
+  },
 } satisfies ChartConfig;
+
+const LINES = ['avgScore', 'passRate'] as const;
 
 function dayLabel(date: string) {
   const [, month, day] = date.split('-').map(Number);
@@ -35,8 +47,8 @@ function rangeLabel(point: QuizTrendPoint) {
     : `${dayLabel(point.from)} – ${dayLabel(point.to)}`;
 }
 
-// O'rtacha ball dinamikasi: 7/30 kunda har kun, 90 kunda har hafta bitta nuqta.
-// Urinish bo'lmagan kunlar nuqtasiz qoladi, chiziq qo'shni nuqtalarni ulaydi.
+// O'rtacha ball va o'tish darajasi dinamikasi: 7/30 kunda har kun, 90 kunda har hafta bitta nuqta.
+// Urinish bo'lmagan kunlarda chiziq qo'shni natijalarni ulaydi, tooltip chiqmaydi.
 export function QuizTrendChart({ trends }: { trends: QuizTrends }) {
   if (trends.summary.attempts === 0) {
     return (
@@ -46,6 +58,8 @@ export function QuizTrendChart({ trends }: { trends: QuizTrends }) {
     );
   }
 
+  // Bitta natijadan chiziq chizilmaydi — nuqta bilan ko'rsatiladi
+  const isSinglePoint = trends.timeline.filter((point) => point.attempts > 0).length === 1;
   const unit = trends.bucket === 'week' ? 'Hafta' : 'Kun';
 
   return (
@@ -53,10 +67,10 @@ export function QuizTrendChart({ trends }: { trends: QuizTrends }) {
       <ChartContainer
         config={chartConfig}
         aria-hidden
-        className="aspect-auto h-[240px] w-full [&_*:focus]:outline-none"
+        className="aspect-auto h-[300px] w-full [&_*:focus]:outline-none"
       >
         <LineChart data={trends.timeline} margin={{ left: 0, right: 12, top: 8 }}>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis
             dataKey="from"
             tickFormatter={dayLabel}
@@ -74,34 +88,43 @@ export function QuizTrendChart({ trends }: { trends: QuizTrends }) {
             width={44}
           />
           <ChartTooltip
+            cursor={{ stroke: 'var(--border)' }}
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload as QuizTrendPoint | undefined;
               if (!active || !point || point.attempts === 0) return null;
               return (
                 <div className="rounded-xl border border-border bg-card px-3 py-2.5 text-[13px] shadow-md">
                   <div className="mb-1 text-muted-foreground">{rangeLabel(point)}</div>
-                  <div className="font-semibold">O&apos;rtacha ball: {point.avgScore}%</div>
-                  <div>O&apos;tish darajasi: {point.passRate}%</div>
-                  <div>{formatNumber(point.attempts)} ta urinish</div>
+                  {LINES.map((key) => (
+                    <div key={key} className="flex items-center gap-2">
+                      <span
+                        className="size-2.5 shrink-0 rounded-[3px]"
+                        style={{ background: `var(--color-${key})` }}
+                      />
+                      <span className="text-muted-foreground">{chartConfig[key].label}</span>
+                      <span className="ml-auto pl-4 font-semibold tabular-nums">{point[key]}%</span>
+                    </div>
+                  ))}
+                  <div className="mt-1 text-muted-foreground">
+                    {formatNumber(point.attempts)} ta urinish
+                  </div>
                 </div>
               );
             }}
           />
-          <Line
-            dataKey="avgScore"
-            type="linear"
-            stroke="var(--color-avgScore)"
-            strokeWidth={2}
-            connectNulls
-            isAnimationActive={false}
-            dot={{
-              r: 4,
-              fill: 'var(--color-avgScore)',
-              stroke: 'var(--card)',
-              strokeWidth: 2,
-            }}
-            activeDot={{ r: 6, stroke: 'var(--card)', strokeWidth: 2 }}
-          />
+          <ChartLegend content={<ChartLegendContent />} />
+          {LINES.map((key) => (
+            <Line
+              key={key}
+              dataKey={key}
+              type="monotone"
+              stroke={`var(--color-${key})`}
+              strokeWidth={2}
+              connectNulls
+              dot={isSinglePoint ? { r: 4, fill: `var(--color-${key})` } : false}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--card)' }}
+            />
+          ))}
         </LineChart>
       </ChartContainer>
 

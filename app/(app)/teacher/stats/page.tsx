@@ -226,11 +226,11 @@ export default function TeacherStatsPage() {
           </StatGrid>
 
           {days && (
-            <SectionCard title="O'rtacha ball qanday o'zgardi">
+            <SectionCard title="Natijalar qanday o'zgardi">
               {trends ? (
                 <QuizTrendChart trends={trends} />
               ) : (
-                <div className="h-[240px] animate-pulse rounded-xl bg-muted" />
+                <div className="h-[300px] animate-pulse rounded-xl bg-muted" />
               )}
             </SectionCard>
           )}

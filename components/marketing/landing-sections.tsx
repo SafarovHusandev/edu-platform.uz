@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, ClipboardCheck, Clock, Flame, Gift, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,12 @@ import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { CourseCard } from '@/components/courses/course-card';
 import { BookCard } from '@/components/books/book-card';
 import { CertificateVerifyForm } from '@/components/certificates/certificate-verify-form';
-import { TELEGRAM_BOT_USERNAME, TELEGRAM_CHANNEL_URL, resolveAssetUrl } from '@/lib/config';
+import {
+  ASSET_URL,
+  TELEGRAM_BOT_USERNAME,
+  TELEGRAM_CHANNEL_URL,
+  resolveAssetUrl,
+} from '@/lib/config';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Book, Course, Reward } from '@/types';
@@ -288,10 +294,18 @@ export function LandingRewards({ rewards }: { rewards: Reward[] }) {
                 key={reward._id}
                 className="flex flex-col gap-2.5 rounded-[18px] bg-white/12 p-3 sm:p-4"
               >
-                <div className="aspect-square overflow-hidden rounded-xl bg-white/15">
+                <div className="relative aspect-square overflow-hidden rounded-xl bg-white/15">
                   {image && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" className="size-full object-cover" />
+                    // Yuklangan rasm bir necha MB bo'lishi mumkin — kartochka o'lchamiga siqib beriladi.
+                    // Tashqi saytdagi rasm optimizatorga ruxsat etilmagan (next.config.ts)
+                    <Image
+                      src={image}
+                      alt=""
+                      fill
+                      sizes="(min-width: 900px) 170px, 30vw"
+                      unoptimized={!image.startsWith(`${ASSET_URL}/uploads/`)}
+                      className="object-cover"
+                    />
                   )}
                 </div>
                 <div className="line-clamp-2 text-sm font-semibold">{reward.title}</div>

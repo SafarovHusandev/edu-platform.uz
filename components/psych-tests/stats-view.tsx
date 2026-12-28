@@ -101,8 +101,7 @@ export function PsychTestStats({ id }: { id: string }) {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <PageHeader
         className="mb-0"
-        title="Statistika"
-        description={data.test.title}
+        title={`${data.test.title} natijalari`}
         backHref={`${base}/${id}`}
         actions={
           <>

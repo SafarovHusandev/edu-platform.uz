@@ -32,8 +32,10 @@ export const useAuthStore = create<AuthState>()(
       name: "epu-auth",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ user: state.user, token: state.token }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHydrated(true)
+      // Saqlangan yozuv buzilgan bo'lsa `state` kelmaydi — splash ekranida qotib qolmaslik
+      // uchun boshlang'ich holat orqali ham belgilanadi
+      onRehydrateStorage: (initial) => (state) => {
+        ;(state ?? initial).setHydrated(true)
       },
     }
   )

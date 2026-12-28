@@ -51,6 +51,7 @@ export function useUpdateReview(courseId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["course-reviews", courseId] })
+      queryClient.invalidateQueries({ queryKey: ["course", courseId] })
       toast.success("Sharh yangilandi")
     },
     onError: (error) => toast.error(errorMessage(error, "Sharhni yangilashda xatolik")),
@@ -63,6 +64,7 @@ export function useDeleteReview(courseId: string) {
     mutationFn: (id: string) => api.delete(`/reviews/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["course-reviews", courseId] })
+      queryClient.invalidateQueries({ queryKey: ["course", courseId] })
       toast.success("Sharh o'chirildi")
     },
     onError: (error) => toast.error(errorMessage(error, "Sharhni o'chirishda xatolik")),

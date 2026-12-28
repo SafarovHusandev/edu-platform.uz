@@ -16,7 +16,7 @@ import {
 } from '@/components/tg/tg-ui';
 import { useCourse, useCourseStats, useUpdateCourse } from '@/hooks/use-courses';
 import { useReorderLessons } from '@/hooks/use-lessons';
-import { formatNumber, formatPrice } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 import { haptic } from '@/lib/telegram-webapp';
 import type { Lesson } from '@/types';
 
@@ -99,7 +99,7 @@ export default function TgCourseLessonsPage({ params }: { params: Promise<{ id: 
         />
         <TgStat
           label="Daromad"
-          value={c.price > 0 ? formatPrice(stats.data?.revenue.total ?? 0) : 'Bepul'}
+          value={c.price > 0 ? formatMoney(stats.data?.revenue.total ?? 0) : 'Bepul'}
           hint={stats.data?.rating.count ? `★ ${stats.data.rating.avg.toFixed(1)} · ${stats.data.rating.count} baho` : undefined}
           loading={stats.isLoading}
         />

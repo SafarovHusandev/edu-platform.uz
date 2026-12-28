@@ -76,7 +76,7 @@ import {
   formatDate,
   formatDateTime,
   formatNumber,
-  formatPrice,
+  formatMoney,
   formatRelativeTime,
   initials,
 } from '@/lib/format';
@@ -426,7 +426,7 @@ export default function AdminUserDetailPage({ params }: { params: Promise<{ id: 
   const verifiedBy = typeof user.verifiedBy === 'object' ? user.verifiedBy?.name : null;
   const details = [
     { label: 'Olmos', value: formatNumber(user.diamonds ?? 0), diamond: true },
-    { label: 'Balans', value: formatPrice(user.balance ?? 0) },
+    { label: 'Balans', value: formatMoney(user.balance ?? 0) },
     { label: 'Sinf', value: gradeLabel(user) },
     {
       label: 'Telegram',

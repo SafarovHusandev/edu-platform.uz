@@ -64,7 +64,7 @@ import { refreshCurrentUser, useLogout } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
 import { ROLE_LABELS } from '@/lib/roles';
 import { resolveAssetUrl, TELEGRAM_BOT_USERNAME } from '@/lib/config';
-import { daysUntil, formatDate, formatNumber, formatPrice, initials } from '@/lib/format';
+import { daysUntil, formatDate, formatNumber, formatMoney, initials } from '@/lib/format';
 
 const TELEGRAM_POLL_INTERVAL_MS = 2500;
 const TELEGRAM_POLL_TIMEOUT_MS = 60_000;
@@ -296,7 +296,7 @@ export default function ProfilePage() {
               </div>
               <Link href="/student/wallet" className="rounded-xl bg-primary-soft px-4 py-3">
                 <p className="flex items-center gap-1.5 font-heading text-xl font-bold text-primary">
-                  <Wallet className="size-5" /> {formatPrice(user.balance ?? 0)}
+                  <Wallet className="size-5" /> {formatMoney(user.balance ?? 0)}
                 </p>
                 <p className="text-xs font-semibold text-muted-foreground">Hamyon</p>
               </Link>

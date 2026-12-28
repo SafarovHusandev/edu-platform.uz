@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { api, ApiError } from "@/lib/api-client"
+import { refreshCurrentUser } from "@/hooks/use-auth"
 import { isTerminalPaymentStatus } from "@/lib/payment-status"
 import type {
   Invoice,
@@ -130,6 +131,8 @@ export function useCheckPaymentStatus() {
       queryClient.invalidateQueries({ queryKey: ["payments-my"] })
       queryClient.invalidateQueries({ queryKey: ["payments-all"] })
       if (payment.status === "success") {
+        // Balans / premium o'zgargan bo'lishi mumkin
+        void refreshCurrentUser()
         toast.success("To'lov muvaffaqiyatli tasdiqlandi")
       } else {
         toast.info("Holat hozircha o'zgarmadi")

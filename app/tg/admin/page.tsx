@@ -19,7 +19,7 @@ import { PAYMENT_PILL, paymentLabel } from '@/components/tg/tg-admin-utils';
 import { useAllPayments } from '@/hooks/use-payment';
 import { useAdminStats } from '@/hooks/use-stats';
 import { useUsers, useVerifyUser } from '@/hooks/use-users';
-import { formatNumber, formatPrice, formatTashkentDateTime } from '@/lib/format';
+import { formatNumber, formatMoney, formatPrice, formatTashkentDateTime } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/roles';
 import { haptic } from '@/lib/telegram-webapp';
 import { useAuthStore } from '@/store/auth-store';
@@ -57,7 +57,7 @@ export default function TgAdminHomePage() {
       </TgStatGrid>
       <TgStat
         label="To'lovlar · bu oy"
-        value={formatPrice(s?.paymentsThisMonth.total ?? 0).replace('Bepul', "0 so'm")}
+        value={formatMoney(s?.paymentsThisMonth.total ?? 0)}
         hint={s ? `${s.paymentsThisMonth.count} ta muvaffaqiyatli to'lov` : undefined}
         loading={stats.isLoading}
         href="/tg/admin/payments"

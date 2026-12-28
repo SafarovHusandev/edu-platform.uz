@@ -22,6 +22,7 @@ import { AuthTabs } from '@/components/auth/auth-tabs';
 import { TelegramQrLogin } from '@/components/auth/telegram-qr-login';
 import { useLogin, useTelegramLogin } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
+import { safeRedirect } from '@/lib/safe-redirect';
 
 const schema = z.object({
   phone: z
@@ -61,7 +62,7 @@ function LoginForm() {
     telegramLogin.mutate(
       { code: tgCode },
       {
-        onSuccess: () => router.push(searchParams.get('redirect') || '/dashboard'),
+        onSuccess: () => router.push(safeRedirect(searchParams.get('redirect'))),
         onError: () => setAutoLoginFailed(true),
       }
     );
@@ -87,7 +88,7 @@ function LoginForm() {
       { ...values, phone: `998${values.phone}` },
       {
         onSuccess: () => {
-          router.push(redirect || '/dashboard');
+          router.push(safeRedirect(redirect));
         },
         onError: (error) => {
           setLoginError(error instanceof ApiError ? error.message : 'Kirishda xatolik yuz berdi');
@@ -204,7 +205,7 @@ function LoginForm() {
             </p>
           </div>
 
-          <TelegramQrLogin onSuccess={() => router.push(redirect || '/dashboard')} />
+          <TelegramQrLogin onSuccess={() => router.push(safeRedirect(redirect))} />
 
           <p className="text-sm text-muted-foreground">
             Yangi hisob bilan administrator tasdiqlagandan keyin kirish mumkin.

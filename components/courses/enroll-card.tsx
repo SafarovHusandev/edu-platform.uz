@@ -13,7 +13,7 @@ import { useEnroll } from '@/hooks/use-enrollment';
 import { useCreatePayment } from '@/hooks/use-payment';
 import { usePromoPreview } from '@/hooks/use-promo-codes';
 import { refreshCurrentUser } from '@/hooks/use-auth';
-import { formatPrice } from '@/lib/format';
+import { formatMoney, formatPrice } from '@/lib/format';
 import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { PROMO_TOO_SMALL_MESSAGE, promoAmountState } from '@/lib/payment-status';
@@ -189,7 +189,7 @@ export function EnrollCard({
               onChange={(e) => setUseBalance(e.target.checked)}
               className="size-4 accent-primary"
             />
-            Hamyon balansidan to&apos;lash ({formatPrice(user.balance ?? 0)})
+            Hamyon balansidan to&apos;lash ({formatMoney(user.balance ?? 0)})
           </label>
         )}
 

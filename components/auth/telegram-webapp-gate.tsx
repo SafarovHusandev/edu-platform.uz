@@ -8,6 +8,7 @@ import { Logo } from '@/components/logo';
 import { useTelegramWebAppLogin } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api-client';
 import { getTokenCookie } from '@/lib/cookies';
+import { safeRedirect } from '@/lib/safe-redirect';
 import { TELEGRAM_BOT_USERNAME } from '@/lib/config';
 import {
   getTelegramInitData,
@@ -90,7 +91,7 @@ export function TelegramWebAppGate() {
       onSuccess: () => {
         const { pathname, search } = window.location;
         if (AUTH_PATHS.includes(pathname)) {
-          router.replace(new URLSearchParams(search).get('redirect') || '/dashboard');
+          router.replace(safeRedirect(new URLSearchParams(search).get('redirect')));
         } else {
           router.refresh();
         }

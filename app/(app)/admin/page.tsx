@@ -18,7 +18,7 @@ import { useAdminStats } from '@/hooks/use-stats';
 import { useAllPayments } from '@/hooks/use-payment';
 import { ROLE_LABELS } from '@/lib/roles';
 import { PAYMENT_PURPOSE_LABELS } from '@/lib/payment-status';
-import { formatDateTime, formatNumber, formatPrice, planKeyToLabel } from '@/lib/format';
+import { formatDateTime, formatNumber, formatMoney, formatPrice, planKeyToLabel } from '@/lib/format';
 import type { PaymentRecord, PaymentStatus } from '@/types';
 
 const PAYMENT_STATUS_PILL: Partial<Record<PaymentStatus, { label: string; tone: StatusPillTone }>> =
@@ -86,7 +86,7 @@ export default function AdminDashboardPage() {
           <StatTile
             label={`To'lovlar · bu oy${s?.paymentsThisMonth ? ` (${formatNumber(s.paymentsThisMonth.count)} ta)` : ''}`}
             value={
-              <span className="text-[22px]">{formatPrice(s?.paymentsThisMonth?.total ?? 0)}</span>
+              <span className="text-[22px]">{formatMoney(s?.paymentsThisMonth?.total ?? 0)}</span>
             }
             href="/admin/payments"
             loading={stats.isLoading}

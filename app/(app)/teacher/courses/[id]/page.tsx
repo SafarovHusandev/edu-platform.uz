@@ -60,7 +60,7 @@ import { useCategories } from '@/hooks/use-categories';
 import { cn } from '@/lib/utils';
 import { useCreateLesson, useDeleteLesson, useReorderLessons } from '@/hooks/use-lessons';
 import { resolveAssetUrl } from '@/lib/config';
-import { formatNumber, formatPrice, fromTiyin, toTiyin } from '@/lib/format';
+import { formatNumber, formatMoney, fromTiyin, toTiyin } from '@/lib/format';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -191,7 +191,7 @@ export default function TeacherCourseDetailPage({ params }: PageProps) {
           </div>
           <div className="rounded-[14px] border border-border bg-card px-4 py-2.5">
             <div className="text-xs text-muted-foreground">Daromad</div>
-            <div className="font-heading font-bold">{formatPrice(stats?.revenue.total ?? 0)}</div>
+            <div className="font-heading font-bold">{formatMoney(stats?.revenue.total ?? 0)}</div>
           </div>
         </div>
       </div>

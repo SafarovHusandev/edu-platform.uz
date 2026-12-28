@@ -17,7 +17,7 @@ import {
 import { useAuthStore } from '@/store/auth-store';
 import { useTeacherStats, useTopTeachers } from '@/hooks/use-stats';
 import { usePendingReviews, useQuizShares, useQuizzesMy } from '@/hooks/use-quizzes';
-import { formatNumber, formatPrice, initials } from '@/lib/format';
+import { formatNumber, formatMoney, initials } from '@/lib/format';
 import type { Attempt, Quiz, User } from '@/types';
 
 function greeting() {
@@ -116,7 +116,7 @@ export default function TeacherDashboardPage() {
           {(!s || s.revenue.total > 0) && (
             <StatTile
               label="Daromad"
-              value={<span className="text-[22px]">{formatPrice(s?.revenue.total ?? 0)}</span>}
+              value={<span className="text-[22px]">{formatMoney(s?.revenue.total ?? 0)}</span>}
               loading={stats.isLoading}
             />
           )}

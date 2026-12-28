@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { PaymentsHistory } from '@/components/payments/payments-history';
 import { useCreatePayment } from '@/hooks/use-payment';
 import { useAuthStore } from '@/store/auth-store';
-import { formatNumber, formatPrice, toTiyin } from '@/lib/format';
+import { formatNumber, formatMoney, toTiyin } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const QUICK_AMOUNTS = [20000, 50000, 100000, 200000];
@@ -53,7 +53,7 @@ export default function WalletPage() {
         <section className="flex flex-col justify-between gap-2.5 rounded-[22px] bg-primary p-6 text-primary-foreground">
           <span className="text-primary-foreground/80">Joriy balans</span>
           <span className="font-heading text-3xl font-bold sm:text-[34px]">
-            {formatPrice(user?.balance ?? 0)}
+            {formatMoney(user?.balance ?? 0)}
           </span>
           <span className="text-sm text-primary-foreground/80">
             Kurs va Premium xaridida &quot;Hamyon balansidan&quot; usulini tanlasangiz, darhol

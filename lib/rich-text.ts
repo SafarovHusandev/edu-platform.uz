@@ -31,12 +31,17 @@ export function toHtml(text: string) {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
+// Noto'g'ri kod (&#99999999;) fromCodePoint'da RangeError beradi — asl matn qoldiriladi
+function fromCode(code: number, whole: string) {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+}
+
 function decodeEntities(text: string) {
   return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (whole, name: string) => {
     const key = name.toLowerCase();
     if (key in ENTITIES) return ENTITIES[key];
-    if (key.startsWith('#x')) return String.fromCodePoint(parseInt(key.slice(2), 16));
-    if (key.startsWith('#')) return String.fromCodePoint(Number(key.slice(1)));
+    if (key.startsWith('#x')) return fromCode(parseInt(key.slice(2), 16), whole);
+    if (key.startsWith('#')) return fromCode(Number(key.slice(1)), whole);
     return whole;
   });
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { api, setUnauthorizedHandler } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, ApiError, setUnauthorizedHandler } from '@/lib/api-client';
 import { getTokenCookie, clearAuthCookies, setTokenCookie, setRoleCookie } from '@/lib/cookies';
 import { useAuthStore } from '@/store/auth-store';
 import type { User } from '@/types';
@@ -35,8 +36,15 @@ function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+// Tarmoq uzilishi, 429 yoki server xatosi (5xx) — token yaroqsiz degani emas
+function isTransientError(error: unknown) {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   const isHydrated = useAuthStore((s) => s.isHydrated);
@@ -52,11 +60,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUnauthorizedHandler(() => {
       clear();
       clearAuthCookies();
-      if (!isPublicPath(pathnameRef.current)) {
+      // Umumiy kompyuterda keyingi kirgan odam avvalgisining keshini ko'rmasin. Ochiq
+      // sahifada faqat ishlatilmayotgan kesh o'chiriladi: clear() ketayotgan so'rovni ham
+      // bekor qiladi va sahifa yuklanish holatida qotib qolardi
+      if (isPublicPath(pathnameRef.current)) {
+        queryClient.removeQueries({ type: 'inactive' });
+      } else {
+        queryClient.clear();
         router.push('/login');
       }
     });
-  }, [clear, router]);
+  }, [clear, router, queryClient]);
 
   useEffect(() => {
     if (!isHydrated || checked.current) return;
@@ -76,7 +90,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setTokenCookie(token);
         setRoleCookie(user.role);
       })
-      .catch(() => {
+      .catch((error) => {
+        // Internet bir lahza uzilsa foydalanuvchi tizimdan chiqib ketmasin: saqlangan
+        // sessiya bilan davom etadi, token haqiqatan yaroqsiz bo'lsa keyingi so'rov 401 beradi
+        if (isTransientError(error) && useAuthStore.getState().user) return;
         clear();
         clearAuthCookies();
       });

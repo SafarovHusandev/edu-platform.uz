@@ -14,6 +14,11 @@ export function formatPrice(tiyinValue: number) {
   return `${formatNumber(fromTiyin(tiyinValue))} so'm`;
 }
 
+// Balans, daromad, tushum uchun: 0 — "0 so'm" (formatPrice narx uchun, 0 da "Bepul" beradi)
+export function formatMoney(tiyinValue: number) {
+  return `${formatNumber(fromTiyin(tiyinValue || 0))} so'm`;
+}
+
 // "1 000 000" (bo'sh joy — NBSP). Intl.NumberFormat('uz-UZ') ISHLATILMAYDI: Node (SSR)
 // va brauzerdagi ICU ma'lumotlari farq qiladi ("1,000" vs "1 000") va hydration xatosi beradi.
 export function formatNumber(value: number) {

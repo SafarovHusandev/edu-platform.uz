@@ -40,8 +40,10 @@ export function useEnroll() {
       return res.enrollment
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["my-enrollments"] })
-      queryClient.invalidateQueries({ queryKey: ["courses"] })
+      // Kurs va darslar keshda "locked" bo'lib qolmasin (useCreatePayment bilan bir xil)
+      for (const key of ["my-enrollments", "courses", "course", "course-lessons", "lesson"]) {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      }
       toast.success("Kursga muvaffaqiyatli yozildingiz")
     },
     onError: (error) => toast.error(errorMessage(error, "Kursga yozilishda xatolik")),

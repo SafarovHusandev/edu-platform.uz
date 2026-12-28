@@ -254,6 +254,7 @@ export function useAddQuestion(quizId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-answers', quizId] });
       queryClient.invalidateQueries({ queryKey: ['quiz', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
       toast.success("Savol qo'shildi");
     },
     onError: (error) => toast.error(errorMessage(error, "Savol qo'shishda xatolik")),
@@ -290,6 +291,7 @@ export function useBulkAddQuestions(quizId: string) {
     onSuccess: ({ created, failed }) => {
       queryClient.invalidateQueries({ queryKey: ['quiz-answers', quizId] });
       queryClient.invalidateQueries({ queryKey: ['quiz', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
       if (created.length > 0) {
         toast.success(
           `${created.length} ta savol qo'shildi` +
@@ -311,6 +313,7 @@ export function useUpdateQuestion(quizId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-answers', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['quiz', quizId] });
       toast.success('Savol yangilandi');
     },
     onError: (error) => toast.error(errorMessage(error, 'Savolni yangilashda xatolik')),
@@ -323,6 +326,8 @@ export function useDeleteQuestion(quizId: string) {
     mutationFn: (id: string) => api.delete(`/quizzes/questions/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-answers', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['quiz', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
       toast.success("Savol o'chirildi");
     },
     onError: (error) => toast.error(errorMessage(error, "Savolni o'chirishda xatolik")),
@@ -496,6 +501,8 @@ export function useReviewOpenEnded(quizId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-results', quizId] });
       queryClient.invalidateQueries({ queryKey: ['pending-reviews'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes', 'my'] });
       toast.success('Baholandi');
     },
     onError: (error) => toast.error(errorMessage(error, 'Baholashda xatolik')),
@@ -523,6 +530,9 @@ export function useDeleteAttempt(quizId: string) {
     mutationFn: (attemptId: string) => api.delete(`/quizzes/attempts/${attemptId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quiz-results', quizId] });
+      queryClient.invalidateQueries({ queryKey: ['pending-reviews'] });
+      queryClient.invalidateQueries({ queryKey: ['teacher-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] });
       toast.success("Urinish o'chirildi");
     },
     onError: (error) => toast.error(errorMessage(error, "Urinishni o'chirishda xatolik")),

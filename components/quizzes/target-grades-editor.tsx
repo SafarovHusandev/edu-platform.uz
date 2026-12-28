@@ -4,23 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarClock,
-  ChevronDown,
-  Layers,
   Lightbulb,
-  Plus,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { getMinQuestions } from '@/lib/quiz-rules';
 
@@ -40,9 +28,13 @@ const GRADE_LETTERS = ['A', 'B', 'V', 'C', 'D', 'E', 'F'];
 
 function entryLabel(entry: TargetGradeEntry) {
   return entry.letter === ALL_LETTERS_VALUE
-    ? `${entry.number}-sinf (barcha guruhlar)`
+    ? `${entry.number}-sinf (hammasi)`
     : `${entry.number}-${entry.letter}`;
 }
+
+const chip = 'flex items-center justify-center rounded-xl border font-semibold transition-colors';
+const chipOn = 'border-primary bg-primary text-primary-foreground';
+const chipOff = 'border-input bg-card hover:bg-muted';
 
 interface TargetGradesEditorProps {
   value: TargetGradeEntry[];
@@ -54,38 +46,36 @@ interface TargetGradesEditorProps {
 }
 
 export function TargetGradesEditor({ value, onChange, isPremium }: TargetGradesEditorProps) {
-  const [addNumber, setAddNumber] = useState('');
-  const [addLetter, setAddLetter] = useState(ALL_LETTERS_VALUE);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  // Guruhlari ko'rsatilayotgan sinf raqami
+  const [activeNumber, setActiveNumber] = useState('');
+  // Alohida sozlamalari ochilgan sinf (value indeksi)
+  const [expanded, setExpanded] = useState<number | null>(null);
 
-  function handleAdd() {
-    if (!addNumber) return;
-    const exists = value.some((e) => e.number === addNumber && e.letter === addLetter);
-    if (exists) return;
+  // Guruh tugmasi: tanlanmagan bo'lsa qo'shadi, tanlangan bo'lsa olib tashlaydi
+  function toggleLetter(letter: string) {
+    const idx = value.findIndex((e) => e.number === activeNumber && e.letter === letter);
+    if (idx >= 0) {
+      removeEntry(idx);
+      return;
+    }
     onChange([
       ...value,
       {
-        number: addNumber,
-        letter: addLetter,
+        number: activeNumber,
+        letter,
         availableFrom: '',
         availableUntil: '',
         maxAttempts: '',
         timeLimit: '',
       },
     ]);
-    setAddNumber('');
-    setAddLetter(ALL_LETTERS_VALUE);
   }
 
   function removeEntry(idx: number) {
     onChange(value.filter((_, i) => i !== idx));
     setExpanded((prev) => {
-      const next = new Set<number>();
-      prev.forEach((i) => {
-        if (i < idx) next.add(i);
-        else if (i > idx) next.add(i - 1);
-      });
-      return next;
+      if (prev === null || prev === idx) return null;
+      return prev > idx ? prev - 1 : prev;
     });
   }
 
@@ -93,203 +83,181 @@ export function TargetGradesEditor({ value, onChange, isPremium }: TargetGradesE
     onChange(value.map((e, i) => (i === idx ? { ...e, ...patch } : e)));
   }
 
-  function toggleExpanded(idx: number) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
-  }
+  const open = expanded !== null ? value[expanded] : undefined;
 
   const minQuestions =
     value.length > 0 ? Math.max(...value.map((e) => getMinQuestions(Number(e.number)))) : null;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-24 flex-1">
-          <label className="text-xs font-medium text-muted-foreground">Raqam</label>
-          <Select
-            value={addNumber}
-            onValueChange={(v) => setAddNumber(v ?? '')}
-            items={GRADE_NUMBERS.map((n) => ({ value: n, label: `${n}-sinf` }))}
-          >
-            <SelectTrigger className="h-11 w-full rounded-md">
-              <SelectValue placeholder="Sinf" />
-            </SelectTrigger>
-            <SelectContent>
-              {GRADE_NUMBERS.map((n) => (
-                <SelectItem key={n} value={n} className="py-2 text-base">
-                  {n}-sinf
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="min-w-24 flex-1">
-          <label className="text-xs font-medium text-muted-foreground">Guruh</label>
-          <Select
-            value={addLetter}
-            onValueChange={(v) => setAddLetter(v ?? ALL_LETTERS_VALUE)}
-            items={[
-              { value: ALL_LETTERS_VALUE, label: 'Hammasi' },
-              ...GRADE_LETTERS.map((l) => ({ value: l, label: l })),
-            ]}
-          >
-            <SelectTrigger className="h-11 w-full rounded-md">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_LETTERS_VALUE} className="py-2 text-base">
-                Hammasi
-              </SelectItem>
-              {GRADE_LETTERS.map((l) => (
-                <SelectItem key={l} value={l} className="py-2 text-base">
-                  {l}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 rounded-md"
-          onClick={handleAdd}
-          disabled={!addNumber}
-        >
-          <Plus className="size-4" /> Sinf qo&apos;shish
-        </Button>
+      <div role="group" aria-label="Sinf raqami" className="flex flex-wrap gap-1.5">
+        {GRADE_NUMBERS.map((n) => {
+          const selected = value.some((e) => e.number === n);
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${n}-sinf${selected ? ' (tanlangan)' : ''}`}
+              aria-expanded={activeNumber === n}
+              onClick={() => setActiveNumber(activeNumber === n ? '' : n)}
+              className={cn(
+                chip,
+                'size-10 font-heading text-sm',
+                selected ? chipOn : chipOff,
+                activeNumber === n && 'ring-3 ring-primary/25'
+              )}
+            >
+              {n}
+            </button>
+          );
+        })}
       </div>
 
-      {value.length === 0 ? (
-        <div className="flex flex-col items-center gap-1.5 rounded-md border border-dashed border-border py-6 text-center">
-          <Layers className="size-5 text-muted-foreground/60" />
-          <p className="text-sm text-muted-foreground">Hali sinf qo&apos;shilmagan</p>
+      {activeNumber && (
+        <div className="flex flex-col gap-2 rounded-[14px] bg-muted/60 p-3">
+          <span className="text-sm font-semibold">{activeNumber}-sinf: qaysi guruhlar?</span>
+          <div role="group" aria-label="Guruh" className="flex flex-wrap gap-1.5">
+            {[ALL_LETTERS_VALUE, ...GRADE_LETTERS].map((letter) => {
+              const selected = value.some((e) => e.number === activeNumber && e.letter === letter);
+              return (
+                <button
+                  key={letter}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleLetter(letter)}
+                  className={cn(chip, 'h-10 min-w-10 px-3 text-sm', selected ? chipOn : chipOff)}
+                >
+                  {letter === ALL_LETTERS_VALUE ? 'Hammasi' : letter}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      ) : (
-        <div className="space-y-2.5">
-          {value.map((entry, idx) => (
-            <div
-              key={idx}
-              className="overflow-hidden rounded-md border border-border/70 bg-background shadow-xs"
-            >
-              <div className="flex items-center gap-2 px-3 py-2.5">
-                <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-primary">
-                  {entryLabel(entry)}
-                </Badge>
+      )}
+
+      {value.length > 0 && (
+        <ul aria-label="Tanlangan sinflar" className="flex flex-wrap gap-1.5">
+          {value.map((entry, idx) => {
+            const custom =
+              entry.availableFrom || entry.availableUntil || entry.maxAttempts || entry.timeLimit;
+            return (
+              <li
+                key={`${entry.number}-${entry.letter}`}
+                className={cn(
+                  'flex h-9 items-center rounded-[10px] border text-sm font-semibold',
+                  expanded === idx
+                    ? 'border-primary bg-primary-soft text-primary'
+                    : 'border-border bg-background'
+                )}
+              >
                 <button
                   type="button"
-                  onClick={() => toggleExpanded(idx)}
-                  className={cn(
-                    'ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-                    expanded.has(idx)
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  )}
+                  onClick={() => setExpanded(expanded === idx ? null : idx)}
+                  aria-expanded={expanded === idx}
+                  title="Shu sinf uchun alohida vaqt va urinish"
+                  className="flex h-full items-center gap-1.5 pr-1.5 pl-2.5 hover:text-primary"
                 >
-                  <SlidersHorizontal className="size-3.5" />
-                  Kengaytirilgan sozlamalar
-                  <ChevronDown
-                    className={cn(
-                      'size-3.5 transition-transform',
-                      expanded.has(idx) && 'rotate-180'
-                    )}
+                  {entryLabel(entry)}
+                  <SlidersHorizontal
+                    className={cn('size-3.5', custom ? 'text-primary' : 'text-muted-foreground')}
                   />
+                  <span className="sr-only">
+                    {custom ? 'alohida sozlangan' : 'alohida sozlash'}
+                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => removeEntry(idx)}
-                  aria-label="Sinfni o'chirish"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                  aria-label={`${entryLabel(entry)}ni olib tashlash`}
+                  className="flex h-full w-8 items-center justify-center rounded-r-[10px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                 >
                   <X className="size-4" />
                 </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {open && expanded !== null && (
+        <div className="@container space-y-3 rounded-[14px] border border-border bg-background p-3.5">
+          <p className="text-sm font-semibold">{entryLabel(open)}: alohida sozlamalar</p>
+          <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Boshlanish vaqti
+              </label>
+              <div className="relative">
+                <CalendarClock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="datetime-local"
+                  className="h-11 rounded-md bg-background pl-9"
+                  value={open.availableFrom}
+                  onChange={(e) => updateEntry(expanded, { availableFrom: e.target.value })}
+                />
               </div>
-              {expanded.has(idx) && (
-                <div className="space-y-3 border-t border-border/70 bg-muted/30 p-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground">
-                        Boshlanish vaqti
-                      </label>
-                      <div className="relative">
-                        <CalendarClock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          type="datetime-local"
-                          className="h-11 rounded-md bg-background pl-9"
-                          value={entry.availableFrom}
-                          onChange={(e) => updateEntry(idx, { availableFrom: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground">
-                        Tugash vaqti
-                      </label>
-                      <div className="relative">
-                        <CalendarClock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          type="datetime-local"
-                          className="h-11 rounded-md bg-background pl-9"
-                          value={entry.availableUntil}
-                          onChange={(e) => updateEntry(idx, { availableUntil: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground">
-                        Urinishlar soni
-                      </label>
-                      <Input
-                        type="number"
-                        min={1}
-                        placeholder="Umumiy"
-                        className="h-11 rounded-md bg-background"
-                        value={entry.maxAttempts}
-                        onChange={(e) => updateEntry(idx, { maxAttempts: e.target.value })}
-                      />
-                      {!isPremium && Number(entry.maxAttempts) > 1 && (
-                        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gold-foreground">
-                          <Lightbulb className="mt-0.5 size-3.5 shrink-0" />
-                          Ajoyib! Endi bu sonni ishga tushirish uchun Premium kerak bo&apos;ladi —{' '}
-                          <Link href="/premium" className="font-medium underline underline-offset-2">
-                            batafsil
-                          </Link>
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground">
-                        Vaqt (daqiqa)
-                      </label>
-                      <Input
-                        type="number"
-                        min={1}
-                        placeholder="Umumiy"
-                        className="h-11 rounded-md bg-background"
-                        value={entry.timeLimit}
-                        onChange={(e) => updateEntry(idx, { timeLimit: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Bo&apos;sh qoldirsangiz, umumiy sozlama (yuqoridagi) ishlatiladi
-                  </p>
-                </div>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Tugash vaqti
+              </label>
+              <div className="relative">
+                <CalendarClock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="datetime-local"
+                  className="h-11 rounded-md bg-background pl-9"
+                  value={open.availableUntil}
+                  onChange={(e) => updateEntry(expanded, { availableUntil: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Urinishlar soni
+              </label>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Umumiy"
+                className="h-11 rounded-md bg-background"
+                value={open.maxAttempts}
+                onChange={(e) => updateEntry(expanded, { maxAttempts: e.target.value })}
+              />
+              {!isPremium && Number(open.maxAttempts) > 1 && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gold-foreground">
+                  <Lightbulb className="mt-0.5 size-3.5 shrink-0" />
+                  1 tadan ko&apos;p urinish Premium bilan ishlaydi —{' '}
+                  <Link href="/premium" className="font-medium underline underline-offset-2">
+                    batafsil
+                  </Link>
+                </p>
               )}
             </div>
-          ))}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Vaqt (daqiqa)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Umumiy"
+                className="h-11 rounded-md bg-background"
+                value={open.timeLimit}
+                onChange={(e) => updateEntry(expanded, { timeLimit: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Bo&apos;sh qoldirsangiz, testning umumiy sozlamasi ishlatiladi
+          </p>
         </div>
       )}
 
       {minQuestions != null && (
-        <p className="rounded-md bg-primary/5 px-3 py-2 text-xs font-medium text-muted-foreground">
-          Tanlangan sinflar orasidagi eng yuqori talab: kamida {minQuestions} ta savol kerak
-          bo&apos;ladi
+        <p className="text-[13px] text-muted-foreground">
+          Bu sinflar uchun kamida {minQuestions} ta savol kerak bo&apos;ladi
         </p>
       )}
     </div>

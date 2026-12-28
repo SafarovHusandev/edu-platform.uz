@@ -32,35 +32,36 @@ export function AntiCheatSettings({ value, onChange, idPrefix = 'anti-cheat' }: 
         <Label htmlFor={enabledId} className="cursor-pointer flex-col items-start gap-0.5">
           <span className="text-[16px] font-semibold">Ko&apos;chirishga qarshi nazorat</span>
           <span className="text-sm font-normal text-muted-foreground">
-            Test to&apos;liq ekranda ochiladi. O&apos;quvchi boshqa tab, oyna yoki ilovaga o&apos;tsa
-            (Alt+Tab, Ctrl+T) — ogohlantiriladi va natijalarda sizga ko&apos;rsatiladi.
-            Nusxalash va matn qo&apos;yish bloklanadi.
+            Test to&apos;liq ekranda ochiladi, nusxalash bloklanadi. Boshqa oynaga o&apos;tish
+            natijalarda ko&apos;rinadi.
           </span>
         </Label>
       </div>
 
       {value.enabled && (
         <div className="flex flex-col gap-1.5 pl-6">
-          <Label htmlFor={limitId} className="font-semibold">
-            Necha marta chiqsa, test avtomatik yakunlansin
-          </Label>
-          <Input
-            id={limitId}
-            type="number"
-            min={0}
-            max={MAX_ANTI_CHEAT_VIOLATIONS}
-            value={value.maxViolations}
-            onChange={(e) => {
-              const n = Math.round(Number(e.target.value));
-              onChange({
-                ...value,
-                maxViolations: Number.isFinite(n)
-                  ? Math.min(MAX_ANTI_CHEAT_VIOLATIONS, Math.max(0, n))
-                  : 0,
-              });
-            }}
-            className="h-11 w-32"
-          />
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor={limitId} className="leading-snug font-semibold">
+              Necha marta chiqsa, test avtomatik yakunlansin
+            </Label>
+            <Input
+              id={limitId}
+              type="number"
+              min={0}
+              max={MAX_ANTI_CHEAT_VIOLATIONS}
+              value={value.maxViolations}
+              onChange={(e) => {
+                const n = Math.round(Number(e.target.value));
+                onChange({
+                  ...value,
+                  maxViolations: Number.isFinite(n)
+                    ? Math.min(MAX_ANTI_CHEAT_VIOLATIONS, Math.max(0, n))
+                    : 0,
+                });
+              }}
+              className="w-20 shrink-0"
+            />
+          </div>
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
             {value.maxViolations > 0

@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { SkeletonCardGrid } from '@/components/ui/skeleton';
 import { useStudentPsychTests } from '@/hooks/use-psych-tests';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatTashkentDateTime } from '@/lib/format';
 
 export function StudentPsychTests() {
   const { data: tests, isLoading, isError, refetch } = useStudentPsychTests();
@@ -42,6 +42,19 @@ export function StudentPsychTests() {
                 {test.questionCount} ta savol
                 {test.lastResult && ` · ${formatDate(test.lastResult.createdAt)} da topshirilgan`}
               </p>
+              {test.status === 'upcoming' && test.availableFrom ? (
+                <p className="text-sm font-semibold text-gold-foreground">
+                  Ochiladi: {formatTashkentDateTime(test.availableFrom)}
+                </p>
+              ) : test.status === 'closed' ? (
+                <p className="text-sm text-muted-foreground">Test yopilgan</p>
+              ) : (
+                test.availableUntil && (
+                  <p className="text-sm text-muted-foreground">
+                    {formatTashkentDateTime(test.availableUntil)} gacha
+                  </p>
+                )
+              )}
               <div className="flex flex-wrap gap-2">
                 {test.lastResult && (
                   <Button
@@ -52,12 +65,18 @@ export function StudentPsychTests() {
                     Natijam
                   </Button>
                 )}
-                <Button
-                  variant={test.lastResult ? 'outline' : 'default'}
-                  render={<Link href={`/student/psych-tests/${test._id}`} />}
-                >
-                  {test.lastResult ? 'Qayta topshirish' : 'Boshlash'}
-                </Button>
+                {test.status === 'upcoming' ? (
+                  <Button disabled>Boshlash</Button>
+                ) : (
+                  test.status !== 'closed' && (
+                    <Button
+                      variant={test.lastResult ? 'outline' : 'default'}
+                      render={<Link href={`/student/psych-tests/${test._id}`} />}
+                    >
+                      {test.lastResult ? 'Qayta topshirish' : 'Boshlash'}
+                    </Button>
+                  )
+                )}
               </div>
             </li>
           ))}

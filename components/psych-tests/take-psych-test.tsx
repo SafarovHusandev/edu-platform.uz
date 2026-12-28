@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarClock, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Progress } from '@/components/ui/progress';
@@ -16,12 +17,21 @@ type Choice = 'A' | 'B';
 
 export function TakePsychTest({ id }: { id: string }) {
   const router = useRouter();
-  const { data, isLoading, isError, refetch } = useStudentPsychTest(id);
+  const { data, isLoading, isError, error, refetch } = useStudentPsychTest(id);
   const submit = useSubmitPsychTest(id);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Choice>>({});
 
   if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-3xl rounded-[20px]" />;
+  // Sinf yoki vaqt to'g'ri kelmasa sababini backend aytadi
+  if (error instanceof ApiError && (error.status === 400 || error.status === 403)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl">
+        <PageHeader title="Psixologik test" backHref="/student/psych-tests" />
+        <EmptyState icon={CalendarClock} title={error.message} />
+      </div>
+    );
+  }
   if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
 
   const { test, questions } = data;

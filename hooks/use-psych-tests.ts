@@ -11,12 +11,22 @@ export interface PsychType {
   professions?: string[];
 }
 
-export interface PsychTest {
+// Vaqtlar null — cheklov yo'q (sinfda: testning umumiy vaqti ishlaydi)
+export interface PsychSchedule {
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+}
+
+export type PsychTargetGrade = PsychSchedule & { number: number; letter?: string | null };
+
+export interface PsychTest extends PsychSchedule {
   _id: string;
   title: string;
   description?: string;
   types: PsychType[];
   isActive: boolean;
+  // Bo'sh — hamma sinfga
+  targetGrades?: PsychTargetGrade[];
   // Yaratgan foydalanuvchi o'chirilgan bo'lsa null
   createdBy?: { _id: string; name: string } | null;
 }
@@ -35,11 +45,12 @@ export interface PsychQuestion {
   optionB: PsychOption;
 }
 
-export interface PsychTestPayload {
+export interface PsychTestPayload extends PsychSchedule {
   title: string;
   description: string;
   isActive: boolean;
   types: PsychType[];
+  targetGrades: PsychTargetGrade[];
 }
 
 export type PsychQuestionPayload = Omit<PsychQuestion, '_id'>;
@@ -50,11 +61,13 @@ export interface PsychStats {
   types: { code: string; name: string; topCount: number; avgScore: number }[];
 }
 
-export interface StudentPsychTest {
+export interface StudentPsychTest extends PsychSchedule {
   _id: string;
   title: string;
   description?: string;
   questionCount: number;
+  // O'quvchining sinfi bo'yicha
+  status?: 'open' | 'upcoming' | 'closed';
   lastResult: { _id: string; createdAt: string } | null;
 }
 
@@ -121,9 +134,10 @@ export function usePsychStats(id: string, filters: { grade?: number; gradeLetter
   });
 }
 
+// PUT'da yuborilmagan maydon o'zgarmaydi
 export function useSavePsychTest(id?: string) {
   return usePsychMutation(
-    async (payload: PsychTestPayload) => {
+    async (payload: Partial<PsychTestPayload>) => {
       const res = id
         ? await api.put<{ test: PsychTest }>(`/psych-tests/${id}`, payload)
         : await api.post<{ test: PsychTest }>('/psych-tests', payload);
@@ -182,6 +196,8 @@ export function useStudentPsychTests() {
   return useQuery({
     queryKey: [KEY, 'student'],
     queryFn: async () => (await api.get<{ tests: StudentPsychTest[] }>('/psych-tests')).tests,
+    // Ochilish vaqti kelganda "Boshlash" o'zi yonsin
+    refetchInterval: 60_000,
   });
 }
 

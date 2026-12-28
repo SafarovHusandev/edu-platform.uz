@@ -20,6 +20,7 @@ import {
   type PsychTest,
 } from '@/hooks/use-psych-tests';
 import { formatNumber } from '@/lib/format';
+import { psychGradesLabel, psychWindowLabel } from '@/lib/psych-schedule';
 
 export function ManagePsychTests() {
   const router = useRouter();
@@ -74,6 +75,11 @@ export function ManagePsychTests() {
                     >
                       {test.title}
                     </Link>
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
+                      {[psychGradesLabel(test.targetGrades), psychWindowLabel(test)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
                   </td>
                   <td className="px-3 py-3">
                     {!test.isActive ? (

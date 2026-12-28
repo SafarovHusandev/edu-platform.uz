@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, ListChecks, Pencil, Plus, Upload } from 'lucide-react';
+import { BarChart3, CalendarClock, Eye, EyeOff, ListChecks, Pencil, Plus, Tags, Upload } from 'lucide-react';
 import { SectionCard, StatusPill } from '@/components/dashboard/dashboard-ui';
 import { ConfirmDelete } from '@/components/psych-tests/confirm-delete';
 import { ImportPsychQuestionsDialog } from '@/components/psych-tests/import-questions-dialog';
 import { PsychQuestionFormDialog } from '@/components/psych-tests/question-form-dialog';
+import { PsychScheduleDialog } from '@/components/psych-tests/schedule-form-dialog';
 import { PsychTestFormDialog } from '@/components/psych-tests/test-form-dialog';
+import { PsychTypesDialog } from '@/components/psych-tests/types-form-dialog';
 import { usePsychBase } from '@/components/psych-tests/use-psych-base';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -17,9 +19,12 @@ import { SkeletonTable } from '@/components/ui/skeleton';
 import {
   useDeletePsychQuestion,
   useManagePsychTest,
+  useSavePsychTest,
   type PsychOption,
   type PsychQuestion,
 } from '@/hooks/use-psych-tests';
+import { psychGradeLabel, psychGradesLabel, psychWindowLabel } from '@/lib/psych-schedule';
+import { cn } from '@/lib/utils';
 
 function OptionCell({ option }: { option: PsychOption }) {
   return (
@@ -36,7 +41,10 @@ export function ManagePsychTest({ id }: { id: string }) {
   const { base, canEdit } = usePsychBase();
   const { data, isLoading, isError, refetch } = useManagePsychTest(id);
   const deleteQuestion = useDeletePsychQuestion(id);
-  const [dialog, setDialog] = useState<'test' | 'import' | 'create' | PsychQuestion | null>(null);
+  const saveTest = useSavePsychTest(id);
+  const [dialog, setDialog] = useState<
+    'test' | 'schedule' | 'types' | 'import' | 'create' | PsychQuestion | null
+  >(null);
   const close = () => setDialog(null);
 
   if (isLoading) return <SkeletonTable rows={8} />;
@@ -44,6 +52,16 @@ export function ManagePsychTest({ id }: { id: string }) {
 
   const { test, questions } = data;
   const editable = canEdit(test);
+  // Fayldan olingan tipning nomi hali kodi bilan bir xil
+  const hasUnnamedTypes = test.types.some((type) => type.name === type.code);
+  const ownTimes = (test.targetGrades ?? [])
+    .filter((grade) => grade.availableFrom || grade.availableUntil)
+    // Bittasi bo'sh bo'lsa testning umumiy vaqti ishlaydi
+    .map((grade) => ({
+      ...grade,
+      availableFrom: grade.availableFrom ?? test.availableFrom,
+      availableUntil: grade.availableUntil ?? test.availableUntil,
+    }));
   const nextOrder = Math.max(0, ...questions.map((q) => q.order)) + 1;
 
   return (
@@ -73,24 +91,90 @@ export function ManagePsychTest({ id }: { id: string }) {
         </p>
       )}
 
-      {editable && !test.isActive && questions.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+      {editable && questions.length > 0 && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm',
+            test.isActive ? 'bg-success-soft' : 'bg-muted'
+          )}
+        >
           <p>
-            Test hozircha o&apos;quvchilarga ko&apos;rinmaydi. Tiplarga nom bering va testni
-            faollashtiring: o&apos;quvchi natijasida shu nomlar chiqadi.
+            {test.isActive
+              ? `Test yoqilgan. Kimlarga: ${psychGradesLabel(test.targetGrades)}.`
+              : hasUnnamedTypes
+                ? "Test hozircha o'quvchilarga ko'rinmaydi. Avval tiplarga nom bering: o'quvchi natijasida shu nomlar chiqadi."
+                : "Test hozircha o'quvchilarga ko'rinmaydi. Hammasi tayyor bo'lsa, testni yoqing."}
           </p>
-          <Button onClick={() => setDialog('test')}>
-            <Pencil className="size-4" /> Nom berish va yoqish
-          </Button>
+          {(test.isActive || !hasUnnamedTypes) && (
+            <Button
+              variant={test.isActive ? 'outline' : 'default'}
+              disabled={saveTest.isPending}
+              onClick={() => saveTest.mutate({ isActive: !test.isActive })}
+            >
+              {test.isActive ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {test.isActive ? 'Testni yashirish' : 'Testni yoqish'}
+            </Button>
+          )}
         </div>
       )}
 
-      {test.types.length > 0 && (
-        <SectionCard title={`Tiplar · ${test.types.length}`}>
+      <SectionCard
+        title="Sinf va vaqt"
+        action={
+          editable && (
+            <Button size="sm" variant="outline" onClick={() => setDialog('schedule')}>
+              <CalendarClock className="size-3.5" /> Sinf va vaqtni belgilash
+            </Button>
+          )
+        }
+      >
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Kimlarga</dt>
+            <dd className="mt-0.5 font-semibold">{psychGradesLabel(test.targetGrades)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Vaqti (Toshkent)</dt>
+            <dd className="mt-0.5 font-semibold">{psychWindowLabel(test) ?? 'Cheklanmagan'}</dd>
+          </div>
+          {ownTimes.length > 0 && (
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">Alohida vaqti bor sinflar</dt>
+              {ownTimes.map((grade) => (
+                <dd key={psychGradeLabel(grade)} className="mt-0.5 font-semibold">
+                  {psychGradeLabel(grade)}: {psychWindowLabel(grade)}
+                </dd>
+              ))}
+            </div>
+          )}
+        </dl>
+      </SectionCard>
+
+      {(editable || test.types.length > 0) && (
+        <SectionCard
+          title={`Tiplar · ${test.types.length}`}
+          action={
+            editable && (
+              <Button
+                size="sm"
+                variant={hasUnnamedTypes ? 'default' : 'outline'}
+                onClick={() => setDialog('types')}
+              >
+                <Tags className="size-3.5" />{' '}
+                {test.types.length ? 'Tiplarga nom berish' : "Tip qo'shish"}
+              </Button>
+            )
+          }
+        >
+          {test.types.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Hali tip yo&apos;q. Savollar fayli yuklanganda tiplar undan o&apos;zi olinadi.
+            </p>
+          )}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {test.types.map((type) => (
-              <li key={type.code} className="rounded-xl bg-muted/50 p-3 text-sm">
-                <p className="flex items-center gap-2 font-semibold">
+              <li key={type.code} className="rounded-xl bg-muted/50 p-3.5 text-[15px]">
+                <p className="flex items-center gap-2 text-base font-semibold">
                   <StatusPill tone="primary">{type.code}</StatusPill> {type.name}
                 </p>
                 {type.description && <p className="mt-1.5">{type.description}</p>}
@@ -128,7 +212,7 @@ export function ManagePsychTest({ id }: { id: string }) {
             title="Hali savol yo'q"
             description={
               editable && test.types.length === 0
-                ? "Excel faylni yuklang, tiplar undan o'zi olinadi. Savollarni qo'lda yozmoqchi bo'lsangiz, avval \"Tahrirlash\" orqali tip qo'shing."
+                ? "Excel faylni yuklang, tiplar undan o'zi olinadi. Savollarni qo'lda yozmoqchi bo'lsangiz, avval \"Tip qo'shish\"ni bosing."
                 : "Savol qo'shilmaguncha test o'quvchilarga ko'rinmaydi."
             }
           />
@@ -178,6 +262,8 @@ export function ManagePsychTest({ id }: { id: string }) {
       </SectionCard>
 
       {dialog === 'test' && <PsychTestFormDialog test={test} onClose={close} />}
+      {dialog === 'schedule' && <PsychScheduleDialog test={test} onClose={close} />}
+      {dialog === 'types' && <PsychTypesDialog test={test} onClose={close} />}
       {dialog === 'import' && (
         <ImportPsychQuestionsDialog
           testId={id}

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
-import { usePsychResult, type PsychResult } from '@/hooks/use-psych-tests';
+import { usePsychResult, useStudentPsychTests, type PsychResult } from '@/hooks/use-psych-tests';
 import { formatDate } from '@/lib/format';
 import { downloadPsychResult, topTypes } from '@/lib/psych-result-export';
 import { psychGradeLabel } from '@/lib/psych-schedule';
@@ -73,6 +73,11 @@ export function PsychResultView({
 }) {
   const { base } = usePsychBase();
   const { data: result, isLoading, isError, refetch } = usePsychResult(testId, resultId);
+  // Test yopilgan yoki urinish qolmagan bo'lsa "Qayta topshirish" chiqmaydi
+  const { data: studentTests } = useStudentPsychTests({ enabled: !forManager });
+  const current = studentTests?.find((test) => test._id === testId);
+  const canRetake =
+    !!current && (current.status ?? 'open') === 'open' && current.attemptsLeft !== 0;
   const [downloading, setDownloading] = useState(false);
 
   if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-6xl rounded-[20px]" />;
@@ -122,6 +127,13 @@ export function PsychResultView({
         }
       />
 
+      {!!result.questionCount && !!result.answers && result.answers.length < result.questionCount && (
+        <p className="rounded-xl bg-gold-soft px-4 py-3 text-gold-foreground">
+          Ishlash vaqti tugagan: {result.questionCount} ta savoldan {result.answers.length} tasiga javob
+          berilgan. Natija shu javoblar bo&apos;yicha.
+        </p>
+      )}
+
       {best && (
         <section className="flex flex-col gap-6 rounded-[20px] bg-primary p-6 text-primary-foreground sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
           <div className="flex min-w-0 flex-col gap-5">
@@ -170,7 +182,7 @@ export function PsychResultView({
         </SectionCard>
       </div>
 
-      {!forManager && (
+      {canRetake && (
         <Button
           variant="outline"
           className="self-start"

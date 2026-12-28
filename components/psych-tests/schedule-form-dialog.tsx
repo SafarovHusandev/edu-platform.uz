@@ -7,6 +7,7 @@ import {
   TargetGradesEditor,
   type TargetGradeEntry,
 } from '@/components/quizzes/target-grades-editor';
+import { LimitPicker } from '@/components/psych-tests/limit-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -22,6 +23,8 @@ import { useSavePsychTest, type PsychTest } from '@/hooks/use-psych-tests';
 import { isoToTashkentLocal, tashkentLocalToIso } from '@/lib/format';
 
 const toLocal = (value: string | null | undefined) => (value ? isoToTashkentLocal(value) : '');
+const toNumber = (value: string) => (value ? Number(value) : null);
+const toText = (value: number | null | undefined) => (value ? String(value) : '');
 const toIso = (value: string) => (value ? tashkentLocalToIso(value) : null);
 
 // Ochilganda yangidan mount qilinadi (chaqiruvchi shartli render qiladi)
@@ -29,14 +32,16 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
   const save = useSavePsychTest(test._id);
   const [from, setFrom] = useState(() => toLocal(test.availableFrom));
   const [until, setUntil] = useState(() => toLocal(test.availableUntil));
+  const [maxAttempts, setMaxAttempts] = useState(() => toText(test.maxAttempts));
+  const [timeLimit, setTimeLimit] = useState(() => toText(test.timeLimit));
   const [grades, setGrades] = useState<TargetGradeEntry[]>(() =>
     (test.targetGrades ?? []).map((grade) => ({
       number: String(grade.number),
       letter: grade.letter ?? ALL_LETTERS_VALUE,
       availableFrom: toLocal(grade.availableFrom),
       availableUntil: toLocal(grade.availableUntil),
-      maxAttempts: '',
-      timeLimit: '',
+      maxAttempts: toText(grade.maxAttempts),
+      timeLimit: toText(grade.timeLimit),
     }))
   );
   // datetime-local qiymatlari matn sifatida ham vaqt tartibida turadi
@@ -45,16 +50,20 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (wrongOrder) return;
-    // Sinflarning o'z vaqtidagi xatoni backend sinf nomi bilan aytadi
+    // Sinflarning o'z sozlamasidagi xatoni backend aytadi
     save.mutate(
       {
         availableFrom: toIso(from),
         availableUntil: toIso(until),
+        maxAttempts: toNumber(maxAttempts),
+        timeLimit: toNumber(timeLimit),
         targetGrades: grades.map((entry) => ({
           number: Number(entry.number),
           letter: entry.letter === ALL_LETTERS_VALUE ? null : entry.letter,
           availableFrom: toIso(entry.availableFrom),
           availableUntil: toIso(entry.availableUntil),
+          maxAttempts: toNumber(entry.maxAttempts),
+          timeLimit: toNumber(entry.timeLimit),
         })),
       },
       { onSuccess: onClose }
@@ -73,10 +82,10 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-2">
             <h3 className="font-bold">Qaysi sinflarga</h3>
-            <TargetGradesEditor scheduleOnly value={grades} onChange={setGrades} />
+            <TargetGradesEditor hideQuizHints value={grades} onChange={setGrades} />
           </div>
-          <div className="flex flex-col gap-2">
-            <h3 className="font-bold">Umumiy vaqt</h3>
+          <div className="flex flex-col gap-4">
+            <h3 className="font-bold">Umumiy sozlamalar</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="psych-from">Ochilish vaqti</Label>
@@ -100,14 +109,35 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
                 />
               </div>
             </div>
-            {wrongOrder ? (
+            {wrongOrder && (
               <p role="alert" className="text-sm text-destructive">
                 Tugash vaqti ochilish vaqtidan keyin bo&apos;lishi kerak
               </p>
-            ) : (
+            )}
+            <LimitPicker
+              label="Urinishlar soni"
+              unit="ta"
+              presets={[1, 2, 3, 5]}
+              max={100}
+              value={maxAttempts}
+              onChange={setMaxAttempts}
+            />
+            <LimitPicker
+              label="Ishlash vaqti"
+              unit="daqiqa"
+              presets={[15, 30, 45, 60]}
+              max={600}
+              value={timeLimit}
+              onChange={setTimeLimit}
+            />
+            {timeLimit && (
               <p className="text-sm text-muted-foreground">
-                Bo&apos;sh qoldirilsa, vaqt cheklanmaydi. Biror sinfga boshqa vaqt kerak bo&apos;lsa,
-                yuqorida sinf nomini bosing.
+                Vaqt tugasa, o&apos;quvchi belgilagan javoblar o&apos;zi topshiriladi.
+              </p>
+            )}
+            {grades.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Biror sinfga boshqa sozlama kerak bo&apos;lsa, yuqorida sinf nomini bosing.
               </p>
             )}
           </div>

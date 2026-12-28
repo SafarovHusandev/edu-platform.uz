@@ -24,6 +24,12 @@ import { psychGradeLabel } from '@/lib/psych-schedule';
 const studentName = (result: PsychStudentResult) =>
   result.student?.name ?? "O'chirilgan foydalanuvchi";
 
+// Eski natijalarda savollar soni saqlanmagan
+const answeredLabel = ({ answeredCount, questionCount }: PsychStudentResult) =>
+  questionCount ? `${answeredCount} / ${questionCount}` : null;
+const isPartial = ({ answeredCount, questionCount }: PsychStudentResult) =>
+  !!questionCount && (answeredCount ?? 0) < questionCount;
+
 function exportResults(results: PsychStudentResult[]) {
   // Tiplar testda keyin o'zgargan bo'lishi mumkin: ustunlar natijalarning o'zidan yig'iladi
   const typeNames = new Map(
@@ -35,6 +41,7 @@ function exportResults(results: PsychStudentResult[]) {
       grade: psychGradeLabel(result.grade),
       date: formatDate(result.createdAt),
       top: result.ranked[0]?.name ?? '',
+      answered: answeredLabel(result) ?? '',
       ...Object.fromEntries(result.ranked.map((type) => [`type_${type.code}`, type.score])),
     })),
     [
@@ -42,6 +49,7 @@ function exportResults(results: PsychStudentResult[]) {
       { key: 'grade', label: 'Sinf' },
       { key: 'date', label: 'Topshirgan sana' },
       { key: 'top', label: 'Eng mos tip' },
+      { key: 'answered', label: 'Javob berilgan savollar' },
       ...[...typeNames].map(([code, name]) => ({ key: `type_${code}`, label: name })),
     ],
     'psixologik-test-natijalari'
@@ -129,6 +137,11 @@ export function StudentResults({ testId, filters }: { testId: string; filters: P
                     >
                       {studentName(result)}
                     </Link>
+                    {isPartial(result) && (
+                      <p className="text-[13px] text-gold-foreground">
+                        Vaqti tugagan: {answeredLabel(result)} savol
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">{psychGradeLabel(result.grade)}</td>
                   <td className="px-3 py-3">

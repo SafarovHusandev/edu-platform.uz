@@ -42,7 +42,19 @@ export function StudentPsychTests() {
                 {test.questionCount} ta savol
                 {test.lastResult && ` · ${formatDate(test.lastResult.createdAt)} da topshirilgan`}
               </p>
-              {test.status === 'upcoming' && test.availableFrom ? (
+              {(test.timeLimit || test.maxAttempts) && (
+                <p className="text-sm text-muted-foreground">
+                  {[
+                    test.timeLimit && `${test.timeLimit} daqiqa`,
+                    test.maxAttempts && `${test.maxAttempts} urinishdan ${test.attemptsLeft ?? 0} tasi qoldi`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+              {test.inProgress ? (
+                <p className="text-sm font-semibold text-destructive">Test boshlangan, vaqt ketyapti</p>
+              ) : test.status === 'upcoming' && test.availableFrom ? (
                 <p className="text-sm font-semibold text-gold-foreground">
                   Ochiladi: {formatTashkentDateTime(test.availableFrom)}
                 </p>
@@ -65,10 +77,15 @@ export function StudentPsychTests() {
                     Natijam
                   </Button>
                 )}
-                {test.status === 'upcoming' ? (
+                {test.inProgress ? (
+                  <Button render={<Link href={`/student/psych-tests/${test._id}`} />}>
+                    Davom ettirish
+                  </Button>
+                ) : test.status === 'upcoming' ? (
                   <Button disabled>Boshlash</Button>
                 ) : (
-                  test.status !== 'closed' && (
+                  test.status !== 'closed' &&
+                  test.attemptsLeft !== 0 && (
                     <Button
                       variant={test.lastResult ? 'outline' : 'default'}
                       render={<Link href={`/student/psych-tests/${test._id}`} />}

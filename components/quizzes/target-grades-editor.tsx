@@ -43,15 +43,15 @@ interface TargetGradesEditorProps {
   // premium emasligini bildiradi — shunda 1dan katta qiymatlar uchun
   // muloyim Premium eslatmasi ko'rsatiladi.
   isPremium?: boolean;
-  // Faqat sinf va vaqt: urinish, vaqt limiti va savollar soni ko'rsatilmaydi (psixologik test)
-  scheduleOnly?: boolean;
+  // Oddiy testga xos eslatmalar (Premium urinishlar, eng kam savollar soni) psixologik testda kerak emas
+  hideQuizHints?: boolean;
 }
 
 export function TargetGradesEditor({
   value,
   onChange,
   isPremium,
-  scheduleOnly = false,
+  hideQuizHints = false,
 }: TargetGradesEditorProps) {
   // Guruhlari ko'rsatilayotgan sinf raqami
   const [activeNumber, setActiveNumber] = useState('');
@@ -161,7 +161,7 @@ export function TargetGradesEditor({
                   type="button"
                   onClick={() => setExpanded(expanded === idx ? null : idx)}
                   aria-expanded={expanded === idx}
-                  title={scheduleOnly ? 'Shu sinf uchun alohida vaqt' : 'Shu sinf uchun alohida vaqt va urinish'}
+                  title="Shu sinf uchun alohida vaqt va urinish"
                   className="flex h-full items-center gap-1.5 pr-1.5 pl-2.5 hover:text-primary"
                 >
                   {entryLabel(entry)}
@@ -219,52 +219,50 @@ export function TargetGradesEditor({
               </div>
             </div>
           </div>
-          {!scheduleOnly && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">
-                  Urinishlar soni
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  placeholder="Umumiy"
-                  className="h-11 rounded-md bg-background"
-                  value={open.maxAttempts}
-                  onChange={(e) => updateEntry(expanded, { maxAttempts: e.target.value })}
-                />
-                {!isPremium && Number(open.maxAttempts) > 1 && (
-                  <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gold-foreground">
-                    <Lightbulb className="mt-0.5 size-3.5 shrink-0" />
-                    1 tadan ko&apos;p urinish Premium bilan ishlaydi —{' '}
-                    <Link href="/premium" className="font-medium underline underline-offset-2">
-                      batafsil
-                    </Link>
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">
-                  Vaqt (daqiqa)
-                </label>
-                <Input
-                  type="number"
-                  min={1}
-                  placeholder="Umumiy"
-                  className="h-11 rounded-md bg-background"
-                  value={open.timeLimit}
-                  onChange={(e) => updateEntry(expanded, { timeLimit: e.target.value })}
-                />
-              </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Urinishlar soni
+              </label>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Umumiy"
+                className="h-11 rounded-md bg-background"
+                value={open.maxAttempts}
+                onChange={(e) => updateEntry(expanded, { maxAttempts: e.target.value })}
+              />
+              {!hideQuizHints && !isPremium && Number(open.maxAttempts) > 1 && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-gold-foreground">
+                  <Lightbulb className="mt-0.5 size-3.5 shrink-0" />
+                  1 tadan ko&apos;p urinish Premium bilan ishlaydi —{' '}
+                  <Link href="/premium" className="font-medium underline underline-offset-2">
+                    batafsil
+                  </Link>
+                </p>
+              )}
             </div>
-          )}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                Vaqt (daqiqa)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Umumiy"
+                className="h-11 rounded-md bg-background"
+                value={open.timeLimit}
+                onChange={(e) => updateEntry(expanded, { timeLimit: e.target.value })}
+              />
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground">
             Bo&apos;sh qoldirsangiz, testning umumiy sozlamasi ishlatiladi
           </p>
         </div>
       )}
 
-      {!scheduleOnly && minQuestions != null && (
+      {!hideQuizHints && minQuestions != null && (
         <p className="text-[13px] text-muted-foreground">
           Bu sinflar uchun kamida {minQuestions} ta savol kerak bo&apos;ladi
         </p>

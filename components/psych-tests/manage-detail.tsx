@@ -23,7 +23,12 @@ import {
   type PsychOption,
   type PsychQuestion,
 } from '@/hooks/use-psych-tests';
-import { psychGradeLabel, psychGradesLabel, psychWindowLabel } from '@/lib/psych-schedule';
+import {
+  psychGradeLabel,
+  psychGradesLabel,
+  psychLimitLabels,
+  psychWindowLabel,
+} from '@/lib/psych-schedule';
 import { cn } from '@/lib/utils';
 
 function OptionCell({ option }: { option: PsychOption }) {
@@ -54,13 +59,18 @@ export function ManagePsychTest({ id }: { id: string }) {
   const editable = canEdit(test);
   // Fayldan olingan tipning nomi hali kodi bilan bir xil
   const hasUnnamedTypes = test.types.some((type) => type.name === type.code);
-  const ownTimes = (test.targetGrades ?? [])
-    .filter((grade) => grade.availableFrom || grade.availableUntil)
-    // Bittasi bo'sh bo'lsa testning umumiy vaqti ishlaydi
+  const ownSettings = (test.targetGrades ?? [])
+    .filter(
+      (grade) =>
+        grade.availableFrom || grade.availableUntil || grade.maxAttempts || grade.timeLimit
+    )
+    // Bo'sh qolgani o'rniga testning umumiy sozlamasi ishlaydi
     .map((grade) => ({
       ...grade,
       availableFrom: grade.availableFrom ?? test.availableFrom,
       availableUntil: grade.availableUntil ?? test.availableUntil,
+      maxAttempts: grade.maxAttempts ?? test.maxAttempts,
+      timeLimit: grade.timeLimit ?? test.timeLimit,
     }));
   const nextOrder = Math.max(0, ...questions.map((q) => q.order)) + 1;
 
@@ -137,12 +147,25 @@ export function ManagePsychTest({ id }: { id: string }) {
             <dt className="text-muted-foreground">Vaqti (Toshkent)</dt>
             <dd className="mt-0.5 font-semibold">{psychWindowLabel(test) ?? 'Cheklanmagan'}</dd>
           </div>
-          {ownTimes.length > 0 && (
+          <div>
+            <dt className="text-muted-foreground">Urinishlar soni</dt>
+            <dd className="mt-0.5 font-semibold">
+              {test.maxAttempts ? `${test.maxAttempts} ta` : 'Cheklanmagan'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Ishlash vaqti</dt>
+            <dd className="mt-0.5 font-semibold">
+              {test.timeLimit ? `${test.timeLimit} daqiqa` : 'Cheklanmagan'}
+            </dd>
+          </div>
+          {ownSettings.length > 0 && (
             <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">Alohida vaqti bor sinflar</dt>
-              {ownTimes.map((grade) => (
+              <dt className="text-muted-foreground">Alohida sozlamasi bor sinflar</dt>
+              {ownSettings.map((grade) => (
                 <dd key={psychGradeLabel(grade)} className="mt-0.5 font-semibold">
-                  {psychGradeLabel(grade)}: {psychWindowLabel(grade)}
+                  {psychGradeLabel(grade)}:{' '}
+                  {[psychWindowLabel(grade), ...psychLimitLabels(grade)].filter(Boolean).join(' · ')}
                 </dd>
               ))}
             </div>

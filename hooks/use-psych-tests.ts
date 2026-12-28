@@ -12,10 +12,13 @@ export interface PsychType {
   professions?: string[];
 }
 
-// Vaqtlar null — cheklov yo'q (sinfda: testning umumiy vaqti ishlaydi)
+// null — cheklov yo'q (sinfda: testning umumiy sozlamasi ishlaydi)
 export interface PsychSchedule {
   availableFrom?: string | null;
   availableUntil?: string | null;
+  maxAttempts?: number | null;
+  // Daqiqada
+  timeLimit?: number | null;
 }
 
 export type PsychTargetGrade = PsychSchedule & { number: number; letter?: string | null };
@@ -75,6 +78,9 @@ export interface PsychStudentResult {
   student: { _id: string; name: string } | null;
   grade: { number: number; letter: string | null };
   ranked: { code: string; name: string; score: number }[];
+  // answeredCount kam bo'lsa — vaqt tugab qolgan. Eski natijalarda questionCount null
+  questionCount?: number | null;
+  answeredCount?: number;
   createdAt: string;
 }
 
@@ -85,6 +91,10 @@ export interface StudentPsychTest extends PsychSchedule {
   questionCount: number;
   // O'quvchining sinfi bo'yicha
   status?: 'open' | 'upcoming' | 'closed';
+  // null — cheklanmagan
+  attemptsLeft?: number | null;
+  // Vaqti cheklangan test boshlangan, vaqti hali tugamagan
+  inProgress?: boolean;
   lastResult: { _id: string; createdAt: string } | null;
 }
 
@@ -102,6 +112,8 @@ export interface PsychResult {
   student: { _id: string; name: string } | string | null;
   grade?: { number: number | null; letter: string | null };
   topTypeCode: string;
+  questionCount?: number | null;
+  answers?: unknown[];
   ranked: (PsychType & { score: number })[];
   createdAt: string;
 }
@@ -233,12 +245,36 @@ export async function fetchAllPsychResults(id: string, filters: PsychResultsFilt
 
 // --- O'quvchi ---
 
-export function useStudentPsychTests() {
+export function useStudentPsychTests({ enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: [KEY, 'student'],
     queryFn: async () => (await api.get<{ tests: StudentPsychTest[] }>('/psych-tests')).tests,
     // Ochilish vaqti kelganda "Boshlash" o'zi yonsin
     refetchInterval: 60_000,
+  });
+}
+
+export type StudentPsychTestInfo = Pick<
+  StudentPsychTest,
+  '_id' | 'title' | 'description' | 'questionCount' | 'timeLimit' | 'maxAttempts' | 'attemptsLeft' | 'inProgress'
+>;
+
+// Boshlaydi yoki boshlanganini davom ettiradi. Tugash payti brauzer soati bo'yicha hisoblanadi
+export function useStartPsychTest(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { attempt, questions } = await api.post<{
+        attempt: { _id: string; remainingMs: number };
+        questions: StudentPsychQuestion[];
+      }>(`/psych-tests/${id}/start`);
+      return { attemptId: attempt._id, endsAt: Date.now() + attempt.remainingMs, questions };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY, 'student'], exact: true });
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Testni boshlashda xatolik')),
   });
 }
 
@@ -248,7 +284,8 @@ export function useStudentPsychTest(id: string) {
     queryKey: [KEY, 'student', id],
     queryFn: () =>
       api.get<{
-        test: Pick<StudentPsychTest, '_id' | 'title' | 'description'>;
+        test: StudentPsychTestInfo;
+        // timeLimit bo'lsa bo'sh: savollar taymer boshlangach keladi (useStartPsychTest)
         questions: StudentPsychQuestion[];
       }>(`/psych-tests/${id}`),
     staleTime: Infinity,

@@ -104,18 +104,18 @@ export function SplashScreen() {
       {/* splash-content: tez yuklanganda miltillamasligi uchun biroz kechikib chiqadi */}
       <div className="splash-content relative flex w-full max-w-[660px] flex-col items-center text-center">
         <div aria-hidden className="contents">
-          <BookAndCap className="w-[min(72vw,440px)]" />
-          <p className="mt-3 text-[clamp(2rem,9.5vw,4.25rem)] leading-tight font-bold tracking-tight text-[#0B1B55] dark:text-white">
+          <BookAndCap className="w-[min(56vw,280px)]" />
+          <p className="mt-3 text-[clamp(1.75rem,8vw,2.75rem)] leading-tight font-bold tracking-tight text-[#0B1B55] dark:text-white">
             edu-platform<span className="text-[#165DFF] dark:text-[#4A86FF]">.uz</span>
           </p>
-          <p className="mt-1 text-lg text-[#0B1B55]/65 sm:text-[26px] dark:text-white/65">
+          <p className="mt-1 text-base text-[#0B1B55]/65 sm:text-xl dark:text-white/65">
             Bilim — kelajak kalitidir
           </p>
-          <div className="mt-8 h-5 w-full max-w-[540px] overflow-hidden rounded-full bg-[#165DFF]/14 sm:h-7 dark:bg-[#165DFF]/25">
+          <div className="mt-7 h-2.5 w-full max-w-[320px] overflow-hidden rounded-full bg-[#165DFF]/14 dark:bg-[#165DFF]/25">
             <div className="splash-bar h-full rounded-full bg-linear-to-b from-[#3D7BFF] to-[#165DFF]" />
           </div>
         </div>
-        <p className="mt-5 text-base text-[#0B1B55]/65 sm:text-xl dark:text-white/65">
+        <p className="mt-3 text-sm text-[#0B1B55]/65 sm:text-base dark:text-white/65">
           Yuklanmoqda...
         </p>
       </div>

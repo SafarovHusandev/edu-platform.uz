@@ -70,7 +70,11 @@ import {
   tashkentLocalToIso,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getAntiCheat, getMinQuestionsForGrades } from '@/lib/quiz-rules';
+import { getAntiCheat, getQuizMinQuestions, isTeacherQuiz } from '@/lib/quiz-rules';
+import {
+  TargetTeachersEditor,
+  type TargetTeacher,
+} from '@/components/quizzes/target-teachers-editor';
 import { AntiCheatSettings } from '@/components/quizzes/anti-cheat-settings';
 import {
   RandomQuestionsSettings,
@@ -153,6 +157,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
   const [perAttempt, setPerAttempt] = useState<number | null>(null);
   const [limitAvailability, setLimitAvailability] = useState(false);
   const [targetGrades, setTargetGrades] = useState<TargetGradeEntry[]>([]);
+  const [targetTeachers, setTargetTeachers] = useState<TargetTeacher[]>([]);
   const [targetGradesError, setTargetGradesError] = useState<string | null>(null);
   const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({
     enabled: true,
@@ -187,8 +192,14 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
   const creator = typeof quiz.createdBy === 'object' ? quiz.createdBy : null;
   const linkedTitle = linkedCourseData?.course.title ?? linkedLesson?.title;
 
+  // /answers javobida o'qituvchilar to'liq keladi (o'chirilganlari tushib qoladi)
+  const forTeachers = isTeacherQuiz(quiz);
+  const quizTeachers = (quiz.targetTeachers ?? []).filter(
+    (t): t is TargetTeacher => typeof t === 'object'
+  );
+
   const questionCount = quiz.questions?.length ?? 0;
-  const minQuestions = getMinQuestionsForGrades(quiz.targetGrades);
+  const minQuestions = getQuizMinQuestions(quiz);
   const canActivate = questionCount >= minQuestions;
   const questionsMissing = Math.max(0, minQuestions - questionCount);
 
@@ -220,6 +231,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
         timeLimit: tg.timeLimit != null ? String(tg.timeLimit) : '',
       }))
     );
+    setTargetTeachers(quizTeachers);
     setTargetGradesError(null);
     setAntiCheat(getAntiCheat(quiz!));
     setPerAttempt(quiz!.questionsPerAttempt ?? null);
@@ -228,18 +240,14 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
 
   function handleSettingsSubmit() {
     if (!settingsForm.title.trim()) return;
-    if (targetGrades.length === 0) {
-      setTargetGradesError("Kamida bitta sinf qo'shing");
+    if ((forTeachers ? targetTeachers : targetGrades).length === 0) {
+      setTargetGradesError(`Kamida bitta ${forTeachers ? "o'qituvchi" : 'sinf'} qo'shing`);
       return;
     }
     setTargetGradesError(null);
 
     if (
-      randomQuestionsError(
-        perAttempt,
-        quiz!.questions?.length ?? 0,
-        getMinQuestionsForGrades(quiz!.targetGrades)
-      )
+      randomQuestionsError(perAttempt, quiz!.questions?.length ?? 0, getQuizMinQuestions(quiz!))
     ) {
       return;
     }
@@ -258,16 +266,22 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
         maxAttempts: settingsForm.maxAttempts,
         timeLimit: settingsForm.timeLimit,
         questionsPerAttempt: perAttempt,
-        targetGrades: targetGrades.map((entry) => ({
-          number: Number(entry.number),
-          letter: entry.letter === ALL_LETTERS_VALUE ? undefined : entry.letter,
-          availableFrom: entry.availableFrom ? tashkentLocalToIso(entry.availableFrom) : undefined,
-          availableUntil: entry.availableUntil
-            ? tashkentLocalToIso(entry.availableUntil)
-            : undefined,
-          maxAttempts: entry.maxAttempts ? Number(entry.maxAttempts) : undefined,
-          timeLimit: entry.timeLimit ? Number(entry.timeLimit) : undefined,
-        })),
+        ...(forTeachers
+          ? { targetTeachers: targetTeachers.map((t) => t._id) }
+          : {
+              targetGrades: targetGrades.map((entry) => ({
+                number: Number(entry.number),
+                letter: entry.letter === ALL_LETTERS_VALUE ? undefined : entry.letter,
+                availableFrom: entry.availableFrom
+                  ? tashkentLocalToIso(entry.availableFrom)
+                  : undefined,
+                availableUntil: entry.availableUntil
+                  ? tashkentLocalToIso(entry.availableUntil)
+                  : undefined,
+                maxAttempts: entry.maxAttempts ? Number(entry.maxAttempts) : undefined,
+                timeLimit: entry.timeLimit ? Number(entry.timeLimit) : undefined,
+              })),
+            }),
         availableFrom: limitAvailability ? tashkentLocalToIso(settingsForm.availableFrom) : null,
         availableUntil: limitAvailability ? tashkentLocalToIso(settingsForm.availableUntil) : null,
         antiCheat,
@@ -317,7 +331,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
     { label: "O'tish balli", value: `${quiz.passingScore}%` },
     { label: 'Urinishlar soni', value: quiz.maxAttempts },
     {
-      label: "Har o'quvchiga",
+      label: forTeachers ? "Har o'qituvchiga" : "Har o'quvchiga",
       value: quiz.questionsPerAttempt
         ? `${Math.min(quiz.questionsPerAttempt, questionCount)} ta tasodifiy savol`
         : 'Barcha savollar',
@@ -507,16 +521,32 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
 
       <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">2. Sinflar</h2>
+          <h2 className="text-lg font-bold">2. {forTeachers ? "O'qituvchilar" : 'Sinflar'}</h2>
           <Button variant="outline" size="sm" onClick={openSettings}>
-            <Plus className="size-3.5" /> Sinf qo&apos;shish
+            <Plus className="size-3.5" /> {forTeachers ? "O'qituvchi qo'shish" : "Sinf qo'shish"}
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          Bo&apos;sh maydonlar umumiy sozlamani oladi. Test faqat tanlangan sinflarga
-          ko&apos;rinadi.
+          {forTeachers
+            ? "Test faqat shu o'qituvchilarga ko'rinadi. Faollashtirilganda ularga xabar boradi."
+            : "Bo'sh maydonlar umumiy sozlamani oladi. Test faqat tanlangan sinflarga ko'rinadi."}
         </p>
-        {quiz.targetGrades.length === 0 ? (
+        {forTeachers ? (
+          quizTeachers.length === 0 ? (
+            <p className="text-sm font-semibold text-destructive">
+              Hali o&apos;qituvchi tanlanmagan
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {quizTeachers.map((teacher) => (
+                <li key={teacher._id} className="rounded-xl bg-muted/60 px-3.5 py-2 text-sm">
+                  <span className="block font-semibold">{teacher.name}</span>
+                  <span className="block text-[13px] text-muted-foreground">+{teacher.phone}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : quiz.targetGrades.length === 0 ? (
           <p className="text-sm font-semibold text-destructive">Hali sinf tanlanmagan</p>
         ) : (
           <div className="overflow-x-auto">
@@ -646,13 +676,19 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium text-foreground">Sinflar *</label>
+              <label className="text-sm font-medium text-foreground">
+                {forTeachers ? "O'qituvchilar *" : 'Sinflar *'}
+              </label>
               <div className="rounded-lg border border-input p-3">
-                <TargetGradesEditor
-                  value={targetGrades}
-                  onChange={setTargetGrades}
-                  isPremium={isPremium}
-                />
+                {forTeachers ? (
+                  <TargetTeachersEditor value={targetTeachers} onChange={setTargetTeachers} />
+                ) : (
+                  <TargetGradesEditor
+                    value={targetGrades}
+                    onChange={setTargetGrades}
+                    isPremium={isPremium}
+                  />
+                )}
               </div>
               {targetGradesError && (
                 <p className="text-sm font-medium text-destructive">{targetGradesError}</p>
@@ -724,6 +760,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
                 onChange={setPerAttempt}
                 poolCount={questionCount}
                 minQuestions={minQuestions}
+                forTeachers={forTeachers}
               />
             </div>
             <div className="rounded-lg border border-input p-3">
@@ -746,10 +783,12 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
       <section className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">
-            3. Savollar · {questionCount} / {minQuestions}
+            3. Savollar · {questionCount}
+            {!forTeachers && ` / ${minQuestions}`}
             {quiz.questionsPerAttempt && quiz.questionsPerAttempt < questionCount && (
               <span className="ml-2 text-sm font-medium text-primary">
-                · har o&apos;quvchiga {quiz.questionsPerAttempt} ta tasodifiy
+                · har {forTeachers ? "o'qituvchiga" : "o'quvchiga"} {quiz.questionsPerAttempt} ta
+                tasodifiy
               </span>
             )}
           </h2>

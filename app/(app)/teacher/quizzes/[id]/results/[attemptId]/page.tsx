@@ -497,7 +497,7 @@ export default function TeacherAttemptDetailPage({ params }: PageProps) {
         >
           <TimerOff className="mt-0.5 size-5 shrink-0" />
           <p>
-            O&apos;quvchi testni ajratilgan vaqt ichida yakunlamadi — urinish
+            Test ajratilgan vaqt ichida yakunlanmadi — urinish
             bekor qilindi va urinishlar soniga qo&apos;shildi.
           </p>
         </div>
@@ -702,7 +702,7 @@ export default function TeacherAttemptDetailPage({ params }: PageProps) {
                         <div className="mt-4 flex flex-col gap-2.5 text-base">
                           <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
                             <p className="mb-0.5 text-xs font-semibold text-muted-foreground">
-                              O&apos;quvchi javobi
+                              Berilgan javob
                             </p>
                             <p className="wrap-break-word whitespace-pre-wrap">
                               {typeof answer?.givenAnswer === "string" &&
@@ -829,7 +829,7 @@ function OptionTile({
                     : "bg-destructive/15 text-destructive",
                 )}
               >
-                O&apos;quvchi tanlovi
+                Tanlangan javob
               </span>
             )}
             {isCorrect && (

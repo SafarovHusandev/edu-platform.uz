@@ -7,12 +7,22 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { isWrongGradeError } from '@/hooks/use-quizzes';
 import { ApiError } from '@/lib/api-client';
+import { QUIZ_TAKER_PATHS } from '@/lib/quiz-rules';
+import type { QuizAudience } from '@/types';
 
 // Testni ochib bo'lmaganda (masalan eski havola orqali boshqa sinf testi — 403)
 // sahifa yiqilmasin: sababini ko'rsatib, testlar ro'yxatiga qaytaramiz.
-export function QuizAccessError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function QuizAccessError({
+  error,
+  audience,
+  onRetry,
+}: {
+  error: unknown;
+  audience: QuizAudience;
+  onRetry?: () => void;
+}) {
   const backButton = (
-    <Button variant="outline" render={<Link href="/student/quizzes" />}>
+    <Button variant="outline" render={<Link href={QUIZ_TAKER_PATHS[audience].list} />}>
       <ArrowLeft className="size-4" /> Testlar ro&apos;yxatiga qaytish
     </Button>
   );
@@ -22,7 +32,11 @@ export function QuizAccessError({ error, onRetry }: { error: unknown; onRetry?: 
       <EmptyState
         icon={Lock}
         title={error instanceof ApiError ? error.message : 'Bu test sizning sinfingiz uchun emas'}
-        description="Faqat o'z sinfingizga mo'ljallangan testlarni yecha olasiz."
+        description={
+          audience === 'students'
+            ? "Faqat o'z sinfingizga mo'ljallangan testlarni yecha olasiz."
+            : "Faqat o'zingizga berilgan testlarni ishlay olasiz."
+        }
         action={backButton}
       />
     );

@@ -14,6 +14,7 @@ import type {
   Question,
   Quiz,
   QuizAntiCheat,
+  QuizAudience,
   QuizShare,
   QuizShareStatus,
 } from '@/types';
@@ -25,12 +26,13 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 // Student uchun test o'z sinfiga mo'ljallanmagan bo'lsa backend 403 qaytaradi
-// ("Bu test sizning sinfingiz uchun emas") — GET /quizzes/:id va POST .../start
+// ("Bu test sizning sinfingiz uchun emas"), o'qituvchiga berilmagan bo'lsa ham
+// ("Bu test sizga berilmagan") — GET /quizzes/:id va POST .../start
 export function isWrongGradeError(error: unknown) {
   return (
     error instanceof ApiError &&
     (error.status === 403 || error.status === 400) &&
-    error.message.includes('sinfingiz uchun')
+    (error.message.includes('sinfingiz uchun') || error.message.includes('sizga berilmagan'))
   );
 }
 
@@ -54,6 +56,14 @@ export function useQuizzes(filters: { page?: number; limit?: number } = {}) {
       } satisfies Paginated<Quiz>;
     },
     placeholderData: (prev) => prev,
+  });
+}
+
+// O'qituvchining o'ziga ishlash uchun berilgan faol testlar (myAttempts bilan)
+export function useAssignedQuizzes() {
+  return useQuery({
+    queryKey: ['quizzes', 'assigned'],
+    queryFn: () => api.get<Paginated<Quiz>>('/quizzes/assigned', { page: 1, limit: 50 }),
   });
 }
 
@@ -176,7 +186,11 @@ export interface QuizPayload {
   timeLimit: number;
   availableFrom?: string | null;
   availableUntil?: string | null;
-  targetGrades: TargetGradeInput[];
+  targetGrades?: TargetGradeInput[];
+  // Yaratishda beriladi, keyin o'zgarmaydi
+  audience?: QuizAudience;
+  // audience 'teachers' bo'lsa — o'qituvchilar ID'lari
+  targetTeachers?: string[];
   isActive?: boolean;
   antiCheat?: QuizAntiCheat;
   // Har bir o'quvchiga tasodifiy tushadigan savollar soni; null — hammasi

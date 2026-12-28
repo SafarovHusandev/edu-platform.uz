@@ -13,6 +13,7 @@ interface RandomQuestionsSettingsProps {
   poolCount: number;
   // Sinf uchun minimal savollar soni
   minQuestions: number;
+  forTeachers?: boolean;
   idPrefix?: string;
 }
 
@@ -30,8 +31,10 @@ export function RandomQuestionsSettings({
   onChange,
   poolCount,
   minQuestions,
+  forTeachers = false,
   idPrefix = 'random-questions',
 }: RandomQuestionsSettingsProps) {
+  const taker = forTeachers ? "o'qituvchi" : "o'quvchi";
   const enabledId = `${idPrefix}-enabled`;
   const countId = `${idPrefix}-count`;
   const enabled = value !== null;
@@ -58,10 +61,10 @@ export function RandomQuestionsSettings({
           }
         />
         <Label htmlFor={enabledId} className="cursor-pointer flex-col items-start gap-0.5">
-          <span className="text-[16px] font-semibold">Har o&apos;quvchiga tasodifiy savollar</span>
+          <span className="text-[16px] font-semibold">Har {taker}ga tasodifiy savollar</span>
           <span className="text-sm font-normal text-muted-foreground">
-            Har bir o&apos;quvchiga savollarning bir qismi tasodifiy tanlanib beriladi — yonidagi
-            o&apos;quvchida boshqa savollar bo&apos;ladi va ko&apos;chirib bo&apos;lmaydi.
+            Har bir {taker}ga savollarning bir qismi tasodifiy tanlanib beriladi — yonidagi
+            {taker}da boshqa savollar bo&apos;ladi va ko&apos;chirib bo&apos;lmaydi.
           </span>
         </Label>
       </div>
@@ -75,7 +78,7 @@ export function RandomQuestionsSettings({
       {enabled && (
         <div className="flex flex-col gap-2 pl-6">
           <Label htmlFor={countId} className="font-semibold">
-            Har bir o&apos;quvchiga nechta savol tushsin
+            Har bir {taker}ga nechta savol tushsin
           </Label>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center overflow-hidden rounded-lg border border-input">

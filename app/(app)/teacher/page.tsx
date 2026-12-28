@@ -16,6 +16,7 @@ import {
 } from '@/components/dashboard/dashboard-ui';
 import { useAuthStore } from '@/store/auth-store';
 import { useTeacherStats, useTopTeachers } from '@/hooks/use-stats';
+import { isTeacherQuiz, teachersCountLabel } from '@/lib/quiz-rules';
 import { usePendingReviews, useQuizShares, useQuizzesMy } from '@/hooks/use-quizzes';
 import { formatNumber, formatMoney, initials } from '@/lib/format';
 import type { Attempt, Quiz, User } from '@/types';
@@ -39,6 +40,7 @@ function quizStatus(quiz: Quiz): { label: string; tone: StatusPillTone } {
 }
 
 function gradesLabel(quiz: Quiz) {
+  if (isTeacherQuiz(quiz)) return teachersCountLabel(quiz);
   if (quiz.targetGrades.length === 0) return '—';
   return quiz.targetGrades
     .map((tg) => (tg.letter ? `${tg.number}-${tg.letter}` : `${tg.number}-sinf`))
@@ -184,7 +186,7 @@ export default function TeacherDashboardPage() {
                 <thead>
                   <tr className="text-left text-[13px] text-muted-foreground">
                     <th className="px-5 py-3 font-semibold">Test</th>
-                    <th className="px-3 py-3 font-semibold">Sinflar</th>
+                    <th className="px-3 py-3 font-semibold">Kimlarga</th>
                     <th className="px-3 py-3 font-semibold">Savollar</th>
                     <th className="px-3 py-3 font-semibold">Holat</th>
                     <th className="px-5 py-3 font-semibold">O&apos;rtacha</th>

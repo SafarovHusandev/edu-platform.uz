@@ -1,3 +1,4 @@
+import { isTeacherQuiz, teachersCountLabel } from '@/lib/quiz-rules';
 import { formatDate } from '@/lib/format';
 import type { Attempt, Quiz, QuizTargetType, User } from '@/types';
 import type { TgTone } from '@/components/tg/tg-ui';
@@ -8,7 +9,8 @@ export const TARGET_TYPE_LABELS: Record<QuizTargetType, string> = {
   lesson: 'Dars',
 };
 
-export function quizGradesLabel(quiz: Pick<Quiz, 'targetGrades'>) {
+export function quizGradesLabel(quiz: Pick<Quiz, 'targetGrades' | 'audience' | 'targetTeachers'>) {
+  if (isTeacherQuiz(quiz)) return teachersCountLabel(quiz);
   const grades = quiz.targetGrades ?? [];
   if (grades.length === 0) return 'Sinf tanlanmagan';
   return grades.map((g) => (g.letter ? `${g.number}-${g.letter}` : `${g.number}-sinf`)).join(', ');

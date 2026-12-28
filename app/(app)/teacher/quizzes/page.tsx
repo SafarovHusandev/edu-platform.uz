@@ -32,6 +32,7 @@ import { ShareQuizDialog } from '@/components/quizzes/quiz-share-dialogs';
 import { useDeleteQuiz, useQuizShares, useQuizzesMy } from '@/hooks/use-quizzes';
 import { useDismissedBanner } from '@/hooks/use-dismissed-banner';
 import { cn } from '@/lib/utils';
+import { isTeacherQuiz, teachersCountLabel } from '@/lib/quiz-rules';
 import type { Quiz, QuizTargetType } from '@/types';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -60,6 +61,7 @@ function quizStatus(quiz: Quiz): { label: string; tone: StatusPillTone } {
 }
 
 function gradesLabel(quiz: Quiz) {
+  if (isTeacherQuiz(quiz)) return teachersCountLabel(quiz);
   if (quiz.targetGrades.length === 0) return '—';
   return quiz.targetGrades
     .map((tg) => (tg.letter ? `${tg.number}-${tg.letter}` : `${tg.number}-sinf`))
@@ -104,7 +106,7 @@ function QuizActions({
       <Button variant="outline" size="sm" render={<Link href={`/teacher/quizzes/${quiz._id}`} />}>
         Tahrir
       </Button>
-      {quiz.targetType === 'standalone' ? (
+      {quiz.targetType === 'standalone' && !isTeacherQuiz(quiz) ? (
         <Button
           variant="secondary"
           size="sm"
@@ -115,7 +117,11 @@ function QuizActions({
         </Button>
       ) : (
         <span
-          title="Faqat mustaqil testlar ulashiladi"
+          title={
+            isTeacherQuiz(quiz)
+              ? "O'qituvchilarga berilgan test ulashilmaydi"
+              : 'Faqat mustaqil testlar ulashiladi'
+          }
           className="inline-flex h-8 items-center rounded-[10px] bg-muted px-3 text-[13px] font-semibold text-muted-foreground"
         >
           Ulashilmaydi
@@ -359,7 +365,7 @@ export default function TeacherQuizzesPage() {
                     <tr className="bg-muted/50 text-left text-[13px] text-muted-foreground">
                       <th className="px-5 py-3.5 font-semibold">Test</th>
                       <th className="px-3 py-3.5 font-semibold">Turi</th>
-                      <th className="px-3 py-3.5 font-semibold">Sinflar</th>
+                      <th className="px-3 py-3.5 font-semibold">Kimlarga</th>
                       <th className="px-3 py-3.5 font-semibold">Savollar</th>
                       <th className="px-3 py-3.5 font-semibold">Holat</th>
                       <th className="px-5 py-3.5 text-right font-semibold">Amallar</th>

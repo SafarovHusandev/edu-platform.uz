@@ -393,6 +393,8 @@ function ResultsContent({ quizId }: { quizId: string }) {
   const deepLinkAttemptId = searchParams.get('attemptId');
 
   const { data: quiz } = useQuizWithAnswers(quizId);
+  const forTeachers = quiz?.audience === 'teachers';
+  const takerLabel = forTeachers ? "O'qituvchi" : "O'quvchi";
   const { data: attempts, isLoading, isError, refetch } = useQuizResults(quizId);
   const reviewOpenEnded = useReviewOpenEnded(quizId);
   const deleteAttempt = useDeleteAttempt(quizId);
@@ -579,7 +581,11 @@ function ResultsContent({ quizId }: { quizId: string }) {
     violations: violationsLabel(group.latest),
   }));
 
-  const activeExportColumns = EXPORT_COLUMNS.filter((column) => selectedColumns[column.key]);
+  // O'qituvchilar testida sinf ustuni yo'q
+  const exportColumns = EXPORT_COLUMNS.filter(
+    (column) => !(forTeachers && column.key === 'grade')
+  ).map((column) => (column.key === 'name' ? { ...column, label: takerLabel } : column));
+  const activeExportColumns = exportColumns.filter((column) => selectedColumns[column.key]);
 
   // Faylda qaysi filtr qo'llanganini ko'rsatish uchun: O'tdi, 6-sinf, "Ali"
   const exportFileFilter = [
@@ -669,7 +675,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
             <div className="text-[13px] text-muted-foreground">Urinishlar</div>
             <div className="mt-1 font-heading text-2xl font-bold">{attempts.length}</div>
             <div className="text-xs text-muted-foreground">
-              {studentGroups.length} o&apos;quvchi
+              {studentGroups.length} {takerLabel.toLowerCase()}
             </div>
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
@@ -713,7 +719,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="O'quvchi ismi bo'yicha qidirish..."
+                placeholder={`${takerLabel} ismi bo'yicha qidirish...`}
                 className="h-10 rounded-md pl-10"
               />
             </div>
@@ -735,23 +741,25 @@ function ResultsContent({ quizId }: { quizId: string }) {
                   <SelectItem value="expired">Vaqt tugadi</SelectItem>
                 </SelectContent>
               </Select>
-              <Select
-                value={gradeFilter}
-                onValueChange={(v) => setGradeFilter(v ?? 'all')}
-                items={gradeSelectItems}
-              >
-                <SelectTrigger className="h-10 w-full rounded-md sm:w-32">
-                  <SelectValue placeholder="Sinf" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Barcha sinflar</SelectItem>
-                  {gradeOptions.map(({ value, label, nested }) => (
-                    <SelectItem key={value} value={value} className={cn(nested && 'pl-6')}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {!forTeachers && (
+                <Select
+                  value={gradeFilter}
+                  onValueChange={(v) => setGradeFilter(v ?? 'all')}
+                  items={gradeSelectItems}
+                >
+                  <SelectTrigger className="h-10 w-full rounded-md sm:w-32">
+                    <SelectValue placeholder="Sinf" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Barcha sinflar</SelectItem>
+                    {gradeOptions.map(({ value, label, nested }) => (
+                      <SelectItem key={value} value={value} className={cn(nested && 'pl-6')}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {hasActiveFilters && (
                 <Button
                   variant="ghost"
@@ -794,16 +802,18 @@ function ResultsContent({ quizId }: { quizId: string }) {
                       onToggle={toggleSort}
                       className="pl-4"
                     >
-                      O&apos;quvchi
+                      {takerLabel}
                     </SortableHead>
-                    <SortableHead
-                      sortKeyValue="grade"
-                      activeKey={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                    >
-                      Sinf
-                    </SortableHead>
+                    {!forTeachers && (
+                      <SortableHead
+                        sortKeyValue="grade"
+                        activeKey={sortKey}
+                        dir={sortDir}
+                        onToggle={toggleSort}
+                      >
+                        Sinf
+                      </SortableHead>
+                    )}
                     <SortableHead
                       sortKeyValue="score"
                       activeKey={sortKey}
@@ -880,11 +890,13 @@ function ResultsContent({ quizId }: { quizId: string }) {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="py-3 text-muted-foreground">
-                          {group.student?.grade?.number
-                            ? `${group.student.grade.number}-${group.student.grade.letter ?? ''}`
-                            : '—'}
-                        </TableCell>
+                        {!forTeachers && (
+                          <TableCell className="py-3 text-muted-foreground">
+                            {group.student?.grade?.number
+                              ? `${group.student.grade.number}-${group.student.grade.letter ?? ''}`
+                              : '—'}
+                          </TableCell>
+                        )}
                         <TableCell className="py-3">
                           {hasNoScore(latest) ? '—' : `${latest.scorePercent ?? 0}%`}
                         </TableCell>
@@ -1003,7 +1015,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
 
           <div className="rounded-md bg-muted/60 px-3.5 py-2.5 text-sm">
             <span className="font-medium text-foreground">
-              {exportRows.length} ta o&apos;quvchi yuklanadi
+              {exportRows.length} ta {takerLabel.toLowerCase()} yuklanadi
             </span>
             <span className="text-muted-foreground">
               {exportFilterLabel ? ` · Filtr: ${exportFilterLabel}` : ' · Filtrsiz (barchasi)'}
@@ -1014,7 +1026,7 @@ function ResultsContent({ quizId }: { quizId: string }) {
             <div className="space-y-2">
               <p className="text-sm font-medium text-foreground">Ustunlar</p>
               <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                {EXPORT_COLUMNS.map((column) => (
+                {exportColumns.map((column) => (
                   <div key={column.key} className="flex items-center gap-2">
                     <Checkbox
                       id={`export-col-${column.key}`}

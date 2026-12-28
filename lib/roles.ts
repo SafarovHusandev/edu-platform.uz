@@ -6,6 +6,7 @@ import {
   BookOpen,
   CircleHelp,
   CircleUserRound,
+  ClipboardCheck,
   ClipboardList,
   FileBarChart,
   Crown,
@@ -180,6 +181,8 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
           badge: 'incomingShares',
           alsoActive: ['/teacher/quiz-shares'],
         },
+        // Boshqa o'qituvchi yoki admin shu o'qituvchining o'ziga ishlash uchun bergan testlar
+        { label: 'Menga berilgan testlar', href: '/teacher/assigned-quizzes', icon: ClipboardCheck },
         { label: 'Baholash', href: '/teacher/grading', icon: PenLine, badge: 'pendingReviews' },
         { label: 'Kitoblarim', href: '/teacher/books', icon: BookOpen },
         // Interaktiv doska asboblari (jonli viktorina va boshqalar)

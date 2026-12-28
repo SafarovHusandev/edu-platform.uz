@@ -22,6 +22,7 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/dashboard/dashboard-ui';
+import { isTeacherQuiz } from '@/lib/quiz-rules';
 import { useAllMyQuizzes } from '@/hooks/use-quizzes';
 import {
   useTeacherQuizTrends,
@@ -152,7 +153,9 @@ export default function TeacherStatsPage() {
 
   const quizzes = useMemo(() => {
     if (!quizzesQuery.data) return undefined;
-    if (!days) return quizzesQuery.data.filter((quiz) => attemptsOf(quiz) > 0);
+    // Statistika faqat o'quvchilar bo'yicha (davr tanlansa backend shunday qaytaradi)
+    if (!days)
+      return quizzesQuery.data.filter((quiz) => attemptsOf(quiz) > 0 && !isTeacherQuiz(quiz));
     if (!trends) return undefined;
     return withPeriodStats(quizzesQuery.data, trends);
   }, [days, quizzesQuery.data, trends]);

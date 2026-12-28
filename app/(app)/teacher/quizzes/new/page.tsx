@@ -37,11 +37,15 @@ import {
   TargetGradesEditor,
   type TargetGradeEntry,
 } from '@/components/quizzes/target-grades-editor';
+import {
+  TargetTeachersEditor,
+  type TargetTeacher,
+} from '@/components/quizzes/target-teachers-editor';
 import { AntiCheatSettings } from '@/components/quizzes/anti-cheat-settings';
 import { NumberPresets } from '@/components/quizzes/number-presets';
 import { useUnsavedChangesWarning } from '@/hooks/use-unsaved-changes';
 import { DEFAULT_ANTI_CHEAT } from '@/lib/quiz-rules';
-import type { QuizAntiCheat } from '@/types';
+import type { QuizAntiCheat, QuizAudience } from '@/types';
 
 const schema = z
   .object({
@@ -51,9 +55,9 @@ const schema = z
     course: z.string().optional(),
     lesson: z.string().optional(),
     passingScore: z.coerce
-      .number({ error: "0 dan 100 gacha son kiriting" })
-      .min(0, { error: "0 dan 100 gacha son kiriting" })
-      .max(100, { error: "0 dan 100 gacha son kiriting" }),
+      .number({ error: '0 dan 100 gacha son kiriting' })
+      .min(0, { error: '0 dan 100 gacha son kiriting' })
+      .max(100, { error: '0 dan 100 gacha son kiriting' }),
     maxAttempts: z.coerce
       .number({ error: 'Kamida 1 ta urinish kiriting' })
       .int({ error: 'Butun son kiriting' })
@@ -85,6 +89,16 @@ const TARGET_TYPES = [
   { value: 'course', label: 'Kursga', hint: "Test tanlangan kursga bog'lanadi." },
   { value: 'lesson', label: 'Darsga', hint: "Test kursning tanlangan darsiga bog'lanadi." },
 ] as const;
+
+const AUDIENCES: { value: QuizAudience; label: string }[] = [
+  { value: 'students', label: "O'quvchilar" },
+  { value: 'teachers', label: "O'qituvchilar" },
+];
+
+const choiceClass = (active: boolean) =>
+  active
+    ? 'h-11 rounded-xl border border-primary bg-primary-soft px-4 font-semibold text-primary'
+    : 'h-11 rounded-xl border border-input bg-card px-4 font-semibold hover:bg-muted';
 
 const PASSING_PRESETS = [50, 60, 70, 80] as const;
 const ATTEMPT_PRESETS = [1, 2, 3, 5] as const;
@@ -123,24 +137,40 @@ export default function NewQuizPage() {
   const { data: courseLessons } = useCourseLessons(courseForLessons);
   const [limitAvailability, setLimitAvailability] = useState(false);
   const [targetGrades, setTargetGrades] = useState<TargetGradeEntry[]>([]);
-  const [targetGradesError, setTargetGradesError] = useState<string | null>(null);
+  const [audience, setAudience] = useState<QuizAudience>('students');
+  const [targetTeachers, setTargetTeachers] = useState<TargetTeacher[]>([]);
+  // Sinf yoki o'qituvchi tanlanmaganda
+  const [targetError, setTargetError] = useState<string | null>(null);
   const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({ ...DEFAULT_ANTI_CHEAT });
 
+  const forTeachers = audience === 'teachers';
   const gradesRef = useRef<HTMLElement>(null);
 
   useUnsavedChangesWarning(
-    (form.formState.isDirty || targetGrades.length > 0) && !createQuiz.isSuccess
+    (form.formState.isDirty || targetGrades.length > 0 || targetTeachers.length > 0) &&
+      !createQuiz.isSuccess
   );
 
-  // Sinf forma sxemasidan tashqarida — boshqa maydonlardagi xatolar bilan birga ko'rsatiladi
-  function checkGrades() {
-    const ok = targetGrades.length > 0;
-    setTargetGradesError(ok ? null : 'Kamida bitta sinf tanlang');
+  // Sinf/o'qituvchi forma sxemasidan tashqarida — boshqa maydonlardagi xatolar bilan birga ko'rsatiladi
+  function checkTargets() {
+    const ok = (forTeachers ? targetTeachers : targetGrades).length > 0;
+    setTargetError(ok ? null : `Kamida bitta ${forTeachers ? "o'qituvchi" : 'sinf'} tanlang`);
     return ok;
   }
 
+  function changeAudience(next: QuizAudience) {
+    setAudience(next);
+    setTargetError(null);
+    // O'qituvchilar testi kurs yoki darsga bog'lanmaydi
+    if (next === 'teachers') {
+      form.setValue('targetType', 'standalone');
+      form.setValue('course', '');
+      form.setValue('lesson', '');
+    }
+  }
+
   function onSubmit(values: FormValues) {
-    if (!checkGrades()) {
+    if (!checkTargets()) {
       gradesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -155,7 +185,11 @@ export default function NewQuizPage() {
     if (limitAvailability) {
       if (!values.availableFrom || !values.availableUntil) {
         if (!values.availableFrom)
-          form.setError('availableFrom', { message: 'Boshlanish vaqtini kiriting' }, { shouldFocus: true });
+          form.setError(
+            'availableFrom',
+            { message: 'Boshlanish vaqtini kiriting' },
+            { shouldFocus: true }
+          );
         if (!values.availableUntil)
           form.setError('availableUntil', { message: 'Tugash vaqtini kiriting' });
         return;
@@ -177,16 +211,22 @@ export default function NewQuizPage() {
         passingScore: values.passingScore,
         maxAttempts: values.maxAttempts,
         timeLimit: values.timeLimit,
-        targetGrades: targetGrades.map((entry) => ({
-          number: Number(entry.number),
-          letter: entry.letter === ALL_LETTERS_VALUE ? undefined : entry.letter,
-          availableFrom: entry.availableFrom ? tashkentLocalToIso(entry.availableFrom) : undefined,
-          availableUntil: entry.availableUntil
-            ? tashkentLocalToIso(entry.availableUntil)
-            : undefined,
-          maxAttempts: entry.maxAttempts ? Number(entry.maxAttempts) : undefined,
-          timeLimit: entry.timeLimit ? Number(entry.timeLimit) : undefined,
-        })),
+        ...(forTeachers
+          ? { audience, targetTeachers: targetTeachers.map((t) => t._id) }
+          : {
+              targetGrades: targetGrades.map((entry) => ({
+                number: Number(entry.number),
+                letter: entry.letter === ALL_LETTERS_VALUE ? undefined : entry.letter,
+                availableFrom: entry.availableFrom
+                  ? tashkentLocalToIso(entry.availableFrom)
+                  : undefined,
+                availableUntil: entry.availableUntil
+                  ? tashkentLocalToIso(entry.availableUntil)
+                  : undefined,
+                maxAttempts: entry.maxAttempts ? Number(entry.maxAttempts) : undefined,
+                timeLimit: entry.timeLimit ? Number(entry.timeLimit) : undefined,
+              })),
+            }),
         availableFrom: limitAvailability ? tashkentLocalToIso(values.availableFrom!) : undefined,
         availableUntil: limitAvailability ? tashkentLocalToIso(values.availableUntil!) : undefined,
         antiCheat,
@@ -197,7 +237,7 @@ export default function NewQuizPage() {
   return (
     <div className="mx-auto w-full max-w-5xl xl:max-w-7xl">
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit, checkGrades)} className="flex flex-col gap-4">
+        <form onSubmit={form.handleSubmit(onSubmit, checkTargets)} className="flex flex-col gap-4">
           <div>
             <nav aria-label="Yo'l" className="text-sm text-muted-foreground">
               <Link href="/teacher/quizzes" className="hover:text-foreground">
@@ -205,9 +245,7 @@ export default function NewQuizPage() {
               </Link>{' '}
               / Yangi test
             </nav>
-            <h1 className="mt-1 font-heading text-2xl font-semibold sm:text-[26px]">
-              Yangi test
-            </h1>
+            <h1 className="mt-1 font-heading text-2xl font-semibold sm:text-[26px]">Yangi test</h1>
             <p className="mt-1 text-muted-foreground">
               Avval sozlamalarni saqlaysiz, keyingi sahifada savollarni qo&apos;lda yoki Word
               fayldan qo&apos;shasiz.
@@ -226,46 +264,70 @@ export default function NewQuizPage() {
                       <FormItem className="content-start space-y-1">
                         <FormLabel className="font-semibold">Test nomi</FormLabel>
                         <FormControl>
-                          <Input placeholder="Masalan: Kasrlar, 1-chorak" {...field} className="h-11" />
+                          <Input
+                            placeholder="Masalan: Kasrlar, 1-chorak"
+                            {...field}
+                            className="h-11"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="targetType"
-                    render={({ field }) => (
-                      <FormItem className="content-start space-y-1">
-                        <FormLabel className="font-semibold">Test qayerga tegishli?</FormLabel>
-                        <div className="flex flex-wrap gap-2">
-                          {TARGET_TYPES.map((option) => (
-                            <button
-                              key={option.value}
-                              type="button"
-                              aria-pressed={field.value === option.value}
-                              onClick={() => {
-                                field.onChange(option.value);
-                                form.setValue('course', '');
-                                form.setValue('lesson', '');
-                              }}
-                              className={
-                                field.value === option.value
-                                  ? 'h-11 rounded-xl border border-primary bg-primary-soft px-4 font-semibold text-primary'
-                                  : 'h-11 rounded-xl border border-input bg-card px-4 font-semibold hover:bg-muted'
-                              }
-                            >
-                              {option.label}
-                            </button>
-                          ))}
-                        </div>
-                        <p className="text-[13px] text-muted-foreground">
-                          {TARGET_TYPES.find((option) => option.value === field.value)?.hint}
-                        </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div
+                    role="group"
+                    aria-labelledby="audience-label"
+                    className="flex flex-col gap-2"
+                  >
+                    <span id="audience-label" className="text-sm leading-none font-semibold">
+                      Kimlar ishlaydi?
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {AUDIENCES.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={audience === option.value}
+                          onClick={() => changeAudience(option.value)}
+                          className={choiceClass(audience === option.value)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {!forTeachers && (
+                    <FormField
+                      control={form.control}
+                      name="targetType"
+                      render={({ field }) => (
+                        <FormItem className="content-start space-y-1">
+                          <FormLabel className="font-semibold">Test qayerga tegishli?</FormLabel>
+                          <div className="flex flex-wrap gap-2">
+                            {TARGET_TYPES.map((option) => (
+                              <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={field.value === option.value}
+                                onClick={() => {
+                                  field.onChange(option.value);
+                                  form.setValue('course', '');
+                                  form.setValue('lesson', '');
+                                }}
+                                className={choiceClass(field.value === option.value)}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[13px] text-muted-foreground">
+                            {TARGET_TYPES.find((option) => option.value === field.value)?.hint}
+                          </p>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
                 <FormField
                   control={form.control}
@@ -276,7 +338,7 @@ export default function NewQuizPage() {
                       <FormControl>
                         <Textarea
                           {...field}
-                          placeholder="O'quvchilar test boshlashdan oldin o'qiydi"
+                          placeholder="Test boshlashdan oldin ko'rinadi"
                           rows={1}
                           className="min-h-11"
                         />
@@ -394,7 +456,10 @@ export default function NewQuizPage() {
                           value={Number(field.value)}
                           options={TIME_PRESETS}
                           onSelect={(n) =>
-                            form.setValue('timeLimit', n, { shouldDirty: true, shouldValidate: true })
+                            form.setValue('timeLimit', n, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
                           }
                         />
                         <div className="relative w-28">
@@ -433,7 +498,10 @@ export default function NewQuizPage() {
                           options={PASSING_PRESETS}
                           suffix="%"
                           onSelect={(n) =>
-                            form.setValue('passingScore', n, { shouldDirty: true, shouldValidate: true })
+                            form.setValue('passingScore', n, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
                           }
                         />
                         <div className="relative w-20 @lg:w-28">
@@ -471,7 +539,10 @@ export default function NewQuizPage() {
                           value={Number(field.value)}
                           options={ATTEMPT_PRESETS}
                           onSelect={(n) =>
-                            form.setValue('maxAttempts', n, { shouldDirty: true, shouldValidate: true })
+                            form.setValue('maxAttempts', n, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
                           }
                         />
                         <div className="relative w-28">
@@ -496,7 +567,10 @@ export default function NewQuizPage() {
                           <Lightbulb className="mt-0.5 size-3.5 shrink-0" />
                           <span>
                             1 tadan ko&apos;p urinish Premium bilan ishlaydi —{' '}
-                            <Link href="/premium" className="font-medium underline underline-offset-2">
+                            <Link
+                              href="/premium"
+                              className="font-medium underline underline-offset-2"
+                            >
                               batafsil
                             </Link>
                           </span>
@@ -513,22 +587,38 @@ export default function NewQuizPage() {
                 ref={gradesRef}
                 className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-5"
               >
-                <h2 className="font-bold">3. Qaysi sinflar ishlaydi?</h2>
+                <h2 className="font-bold">
+                  3. Qaysi {forTeachers ? "o'qituvchilar" : 'sinflar'} ishlaydi?
+                </h2>
                 <p className="text-sm text-muted-foreground">
-                  Sinf raqamini, keyin guruhini bosing.
+                  {forTeachers
+                    ? "Test faqat siz tanlagan o'qituvchilarga ko'rinadi."
+                    : 'Sinf raqamini, keyin guruhini bosing.'}
                 </p>
                 <div>
-                  <TargetGradesEditor
-                    value={targetGrades}
-                    onChange={(next) => {
-                      setTargetGrades(next);
-                      if (next.length > 0) setTargetGradesError(null);
-                    }}
-                    isPremium={isPremium}
-                  />
+                  {forTeachers ? (
+                    <TargetTeachersEditor
+                      value={targetTeachers}
+                      onChange={(next) => {
+                        setTargetTeachers(next);
+                        if (next.length > 0) setTargetError(null);
+                      }}
+                    />
+                  ) : (
+                    <TargetGradesEditor
+                      value={targetGrades}
+                      onChange={(next) => {
+                        setTargetGrades(next);
+                        if (next.length > 0) setTargetError(null);
+                      }}
+                      isPremium={isPremium}
+                    />
+                  )}
                 </div>
-                {targetGradesError && (
-                  <p role="alert" className="font-medium text-destructive">{targetGradesError}</p>
+                {targetError && (
+                  <p role="alert" className="font-medium text-destructive">
+                    {targetError}
+                  </p>
                 )}
               </section>
 

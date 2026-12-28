@@ -161,6 +161,9 @@ export interface Question {
   order?: number
 }
 
+// Testni kimlar ishlaydi: sinflar (targetGrades) yoki aniq o'qituvchilar (targetTeachers)
+export type QuizAudience = "students" | "teachers"
+
 export type QuizTargetType = "standalone" | "course" | "lesson"
 
 export interface TargetGrade {
@@ -187,6 +190,10 @@ export interface Quiz {
   availableFrom?: string | null
   availableUntil?: string | null
   targetGrades: TargetGrade[]
+  // Eski testlarda bo'lmaydi — "students" deb hisoblanadi
+  audience?: QuizAudience
+  // GET /quizzes/:id/answers'da to'liq, ro'yxatda faqat ID; test ishlovchiga berilmaydi
+  targetTeachers?: (string | Pick<User, "_id" | "name" | "phone">)[]
   isActive?: boolean
   // Ko'chirishga qarshi nazorat — eski testlarda bo'lmasligi mumkin (standart: yoqilgan, 3)
   antiCheat?: QuizAntiCheat

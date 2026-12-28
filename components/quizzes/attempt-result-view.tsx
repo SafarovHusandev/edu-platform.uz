@@ -6,9 +6,9 @@ import { DiamondIcon } from '@/components/icons/diamond-icon';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { calculateQuizDiamonds } from '@/lib/gamification';
 import { formatDateTime, formatDuration } from '@/lib/format';
-import { getAttemptQuestions } from '@/lib/quiz-rules';
+import { getAttemptQuestions, QUIZ_TAKER_PATHS } from '@/lib/quiz-rules';
 import { cn } from '@/lib/utils';
-import type { Attempt, EvaluatedAnswer, Question, Quiz } from '@/types';
+import type { Attempt, EvaluatedAnswer, Question, Quiz, QuizAudience } from '@/types';
 
 // Test natijasi (edu-platform-dizayn: SdQuizResult). Test topshirilgandan keyin
 // ham, "Urinishlarim" sahifasida ham shu ko'rinish ishlatiladi.
@@ -57,16 +57,25 @@ interface AttemptResultViewProps {
   quiz: Quiz;
   attempt: Attempt;
   isPremium: boolean;
+  audience: QuizAudience;
   actions?: React.ReactNode;
 }
 
-export function AttemptResultView({ quiz, attempt, isPremium, actions }: AttemptResultViewProps) {
+export function AttemptResultView({
+  quiz,
+  attempt,
+  isPremium,
+  audience,
+  actions,
+}: AttemptResultViewProps) {
+  const listHref = QUIZ_TAKER_PATHS[audience].list;
   const questions = getAttemptQuestions(quiz.questions, attempt);
   const answerByQuestion = new Map(attempt.answers.map((a) => [a.question, a]));
   const isPending = attempt.status === 'submitted';
   const isExpired = attempt.status === 'expired';
   const percent = Math.round(attempt.scorePercent ?? 0);
-  const diamonds = calculateQuizDiamonds(attempt, isPremium);
+  // O'qituvchiga test uchun olmos berilmaydi
+  const diamonds = audience === 'students' ? calculateQuizDiamonds(attempt, isPremium) : 0;
 
   const pendingCount = isPending ? questions.filter((q) => q.type === 'open_ended').length : 0;
   const correctCount = attempt.answers.filter((a) => a.isCorrect).length;
@@ -84,11 +93,11 @@ export function AttemptResultView({ quiz, attempt, isPremium, actions }: Attempt
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <nav aria-label="Yo'l" className="text-sm text-muted-foreground">
-        <Link href="/student/quizzes" className="hover:text-foreground">
+        <Link href={listHref} className="hover:text-foreground">
           Testlar
         </Link>{' '}
         /{' '}
-        <Link href={`/student/quizzes/${quiz._id}`} className="hover:text-foreground">
+        <Link href={`${listHref}/${quiz._id}`} className="hover:text-foreground">
           {quiz.title}
         </Link>
         {attempt.attemptNumber != null && <> / {attempt.attemptNumber}-urinish</>}

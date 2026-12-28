@@ -61,6 +61,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/register': "Ro'yxatdan o'tish",
   '/student': "O'quvchi bosh sahifasi",
   '/student/courses': "O'quvchi: kurslarim",
+  '/teacher/assigned-quizzes': "O'qituvchi: berilgan testlar",
   '/student/quizzes': "O'quvchi: testlar",
   '/student/quizzes/:id': "Test topshirish",
   '/student/lessons/:id': 'Dars',

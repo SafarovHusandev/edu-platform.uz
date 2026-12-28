@@ -26,7 +26,7 @@ import {
   type QuestionPayload,
   type TargetGradeInput,
 } from '@/hooks/use-quizzes';
-import { getMinQuestions, getMinQuestionsForGrades } from '@/lib/quiz-rules';
+import { getMinQuestions, getQuizMinQuestions, isTeacherQuiz } from '@/lib/quiz-rules';
 import { haptic } from '@/lib/telegram-webapp';
 import { cn } from '@/lib/utils';
 import type { QuestionType, TargetGrade } from '@/types';
@@ -56,7 +56,8 @@ function toGradeInput(g: TargetGrade): TargetGradeInput {
 // Eng qattiq talab qo'yayotgan sinf ("8-sinf uchun ...")
 function strictestGrade(grades: { number: number }[]) {
   if (grades.length === 0) return null;
-  return grades.reduce((a, b) => (getMinQuestions(b.number) > getMinQuestions(a.number) ? b : a)).number;
+  return grades.reduce((a, b) => (getMinQuestions(b.number) > getMinQuestions(a.number) ? b : a))
+    .number;
 }
 
 function GradesEditor({ quizId, grades }: { quizId: string; grades: TargetGrade[] }) {
@@ -105,7 +106,7 @@ export default function TgQuizEditPage({ params }: { params: Promise<{ id: strin
   const data = quiz.data;
   const questions = data?.questions ?? [];
   const grades = data?.targetGrades ?? [];
-  const minQuestions = getMinQuestionsForGrades(grades);
+  const minQuestions = data ? getQuizMinQuestions(data) : 0;
   const missing = Math.max(0, minQuestions - questions.length);
   const strictest = strictestGrade(grades);
 
@@ -189,8 +190,9 @@ export default function TgQuizEditPage({ params }: { params: Promise<{ id: strin
     );
   }
 
+  const forTeachers = isTeacherQuiz(data);
   const status = quizStatus(data);
-  const ready = missing === 0 && grades.length > 0;
+  const ready = missing === 0 && (forTeachers || grades.length > 0);
 
   return (
     <TgPage className="gap-3">
@@ -213,22 +215,31 @@ export default function TgQuizEditPage({ params }: { params: Promise<{ id: strin
         </Link>
       </div>
 
+      {/* O'qituvchilar ro'yxati faqat saytda o'zgartiriladi */}
+      {forTeachers && (
+        <div className="rounded-2xl border border-border bg-card px-3.5 py-3">
+          <span className="block text-xs text-muted-foreground">Kimlar ishlaydi</span>
+          <span className="block font-semibold">{quizGradesLabel(data)}</span>
+        </div>
+      )}
       {/* Sinflar: ulashilgan testni qabul qilgandan keyin o'z sinfini shu yerda tanlaydi */}
-      <button
-        type="button"
-        aria-expanded={editGrades || grades.length === 0}
-        onClick={() => setEditGrades((v) => !v)}
-        className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-left active:bg-muted"
-      >
-        <span className="min-w-0">
-          <span className="block text-xs text-muted-foreground">Sinflar</span>
-          <span className="block truncate font-semibold">{quizGradesLabel(data)}</span>
-        </span>
-        <span className="shrink-0 text-sm font-semibold text-primary">
-          {editGrades ? 'Yopish' : "O'zgartirish"}
-        </span>
-      </button>
-      {(editGrades || grades.length === 0) && (
+      {!forTeachers && (
+        <button
+          type="button"
+          aria-expanded={editGrades || grades.length === 0}
+          onClick={() => setEditGrades((v) => !v)}
+          className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-left active:bg-muted"
+        >
+          <span className="min-w-0">
+            <span className="block text-xs text-muted-foreground">Sinflar</span>
+            <span className="block truncate font-semibold">{quizGradesLabel(data)}</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-primary">
+            {editGrades ? 'Yopish' : "O'zgartirish"}
+          </span>
+        </button>
+      )}
+      {!forTeachers && (editGrades || grades.length === 0) && (
         <GradesEditor
           key={grades.map((g) => `${g.number}${g.letter ?? ''}`).join()}
           quizId={id}
@@ -237,18 +248,24 @@ export default function TgQuizEditPage({ params }: { params: Promise<{ id: strin
       )}
 
       {missing > 0 && (
-        <div role="alert" className="rounded-xl bg-gold-soft px-3 py-2.5 text-[13px] text-gold-foreground">
+        <div
+          role="alert"
+          className="rounded-xl bg-gold-soft px-3 py-2.5 text-[13px] text-gold-foreground"
+        >
           <strong>
             {questions.length} / {minQuestions} savol.
           </strong>{' '}
-          {strictest ? `${strictest}-sinf uchun faollashtirishga` : 'Faollashtirishga'} yana {missing} ta
-          kerak.
-          {data.isActive && ' Test hozir faol — o\'quvchilar uni yecha oladi.'}
+          {strictest ? `${strictest}-sinf uchun faollashtirishga` : 'Faollashtirishga'} yana{' '}
+          {missing} ta kerak.
+          {data.isActive && " Test hozir faol — o'quvchilar uni yecha oladi."}
         </div>
       )}
 
       {ready && !data.isActive && (
-        <div role="status" className="rounded-xl bg-success-soft px-3 py-2.5 text-[13px] text-success">
+        <div
+          role="status"
+          className="rounded-xl bg-success-soft px-3 py-2.5 text-[13px] text-success"
+        >
           <strong>
             {questions.length} / {minQuestions} savol.
           </strong>{' '}

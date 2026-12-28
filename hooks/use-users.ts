@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { api, ApiError } from "@/lib/api-client"
 import { setTokenCookie } from "@/lib/cookies"
 import { useAuthStore } from "@/store/auth-store"
-import type { Grade, Paginated, Role, Tarif, User } from "@/types"
+import type { Grade, Paginated, Role, SubRole, Tarif, User } from "@/types"
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) return error.message
@@ -94,6 +94,24 @@ export function useVerifyUser() {
       toast.success("Foydalanuvchi tasdiqlandi")
     },
     onError: (error) => toast.error(errorMessage(error, "Foydalanuvchini tasdiqlashda xatolik")),
+  })
+}
+
+// Admin/superadmin: o'qituvchining sub-roli (null — oddiy o'qituvchi)
+export function useSetUserSubRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, subRole }: { id: string; subRole: SubRole | null }) => {
+      const res = await api.patch<{ user: User }>(`/users/${id}/sub-role`, { subRole })
+      return res.user
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-user", variables.id] })
+      toast.success("Sub-rol yangilandi")
+      // Ro'yxat yangilanguncha kutiladi: tanlov eski qiymatga qaytib ko'rinmasin
+      return queryClient.invalidateQueries({ queryKey: ["admin-users"] })
+    },
+    onError: (error) => toast.error(errorMessage(error, "Sub-rolni o'zgartirishda xatolik")),
   })
 }
 

@@ -38,7 +38,7 @@ import {
 } from '@/hooks/use-user-history';
 import { ApiError, validationMessages } from '@/lib/api-client';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
-import { ROLE_LABELS } from '@/lib/roles';
+import { ROLE_LABELS, subRoleLabel } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import type { AttemptStatus, Paginated, RedemptionStatus, Role } from '@/types';
 
@@ -802,6 +802,7 @@ const ACTIVITY_LABELS: Record<UserActivityType, string> = {
   blocked: 'Bloklandi',
   unblocked: 'Blokdan chiqarildi',
   role_changed: "Rol o'zgardi",
+  sub_role_changed: "Sub-rol o'zgardi",
   tarif_changed: "Tarif o'zgardi",
   grade_changed: "Sinf o'zgardi",
   password_reset: 'Parol tiklandi',
@@ -847,6 +848,8 @@ function activityDetail(item: UserActivityItem): { main: string | null; extra?: 
             ? `${ROLE_LABELS[from as Role] ?? from} → ${ROLE_LABELS[to as Role] ?? to}`
             : null,
       };
+    case 'sub_role_changed':
+      return { main: `${subRoleLabel(from)} → ${subRoleLabel(to)}` };
     case 'tarif_changed': {
       const change = `${TARIF_NAMES[from ?? ''] ?? from ?? '—'} → ${TARIF_NAMES[to ?? ''] ?? to ?? '—'}`;
       if (meta.reason === 'expired') {

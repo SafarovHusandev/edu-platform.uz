@@ -110,6 +110,7 @@ export function SidebarNav({
               </p>
             )}
             {group.items.map((item) => {
+              if (item.subRole && item.subRole !== user?.subRole) return null;
               const active = isNavItemActive(item, pathname);
               const count = item.badge ? badges[item.badge] : 0;
               return (

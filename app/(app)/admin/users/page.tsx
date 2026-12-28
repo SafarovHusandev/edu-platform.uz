@@ -83,6 +83,7 @@ import {
   formatNumber,
   initials,
 } from '@/lib/format';
+import { SubRoleSelect } from '@/components/admin/sub-role-select';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { cn } from '@/lib/utils';
 import type { Role, Tarif, User } from '@/types';
@@ -725,18 +726,20 @@ function AdminUsersPageContent() {
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">+{item.phone}</td>
                       <td className="px-3 py-3">
-                        <span
-                          className={cn(
-                            'rounded-md px-2 py-0.5 text-xs font-semibold',
-                            item.role === 'teacher'
-                              ? 'bg-primary-soft text-primary'
-                              : item.role === 'student'
+                        {item.role === 'teacher' ? (
+                          <SubRoleSelect user={item} size="sm" />
+                        ) : (
+                          <span
+                            className={cn(
+                              'rounded-md px-2 py-0.5 text-xs font-semibold',
+                              item.role === 'student'
                                 ? 'bg-muted text-secondary-foreground'
                                 : 'bg-admin text-admin-foreground'
-                          )}
-                        >
-                          {ROLE_LABELS[item.role]}
-                        </span>
+                            )}
+                          >
+                            {ROLE_LABELS[item.role]}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-3">
                         {item.role === 'student' && item.grade?.number ? (

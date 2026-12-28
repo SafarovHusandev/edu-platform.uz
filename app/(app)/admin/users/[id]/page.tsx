@@ -80,7 +80,8 @@ import {
   formatRelativeTime,
   initials,
 } from '@/lib/format';
-import { ROLE_LABELS } from '@/lib/roles';
+import { SubRoleSelect } from '@/components/admin/sub-role-select';
+import { ROLE_LABELS, subRoleLabel } from '@/lib/roles';
 import { useAuthStore } from '@/store/auth-store';
 import type { Role, Tarif, User } from '@/types';
 
@@ -487,6 +488,9 @@ export default function AdminUserDetailPage({ params }: { params: Promise<{ id: 
           <p className="wrap-break-word text-muted-foreground">{user.phone}</p>
           <div className="flex flex-wrap gap-1.5">
             <StatusPill tone="primary">{ROLE_LABELS[user.role]}</StatusPill>
+            {user.role === 'teacher' && user.subRole && (
+              <StatusPill tone="primary">{subRoleLabel(user.subRole)}</StatusPill>
+            )}
             <StatusPill tone={user.tarif === 'premium' ? 'warning' : 'neutral'}>
               {TARIF_LABELS[user.tarif ?? 'standart']}
             </StatusPill>
@@ -556,6 +560,18 @@ export default function AdminUserDetailPage({ params }: { params: Promise<{ id: 
                   <p className="rounded-[20px] border border-border bg-card p-5 text-muted-foreground">
                     Foydalanuvchi ma&apos;lumotlarini faqat bosh admin tahrirlay oladi.
                   </p>
+                )}
+
+                {user.role === 'teacher' && (
+                  <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-border bg-card p-5">
+                    <div>
+                      <h2 className="font-bold">Sub-rol</h2>
+                      <p className="text-sm text-muted-foreground">
+                        Psixologga &quot;Psixologik testlar&quot; bo&apos;limi ochiladi
+                      </p>
+                    </div>
+                    <SubRoleSelect user={user} className="w-48" />
+                  </section>
                 )}
 
                 {(user.role === 'student' || user.role === 'parent') && (

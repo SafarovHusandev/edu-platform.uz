@@ -96,6 +96,7 @@ export type UserActivityType =
   | 'blocked'
   | 'unblocked'
   | 'role_changed'
+  | 'sub_role_changed'
   | 'tarif_changed'
   | 'grade_changed'
   | 'password_reset'

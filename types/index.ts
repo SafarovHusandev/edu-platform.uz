@@ -1,5 +1,8 @@
 export type Role = "student" | "teacher" | "parent" | "director" | "admin" | "superadmin"
 
+// Faqat role="teacher" uchun; null — oddiy o'qituvchi
+export type SubRole = "psychologist"
+
 export interface Grade {
   number: number | null
   letter: string | null
@@ -19,6 +22,7 @@ export interface User {
   name: string
   phone: string
   role: Role
+  subRole?: SubRole | null
   grade?: Grade
   avatar?: string
   diamonds?: number

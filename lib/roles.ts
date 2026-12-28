@@ -1,9 +1,10 @@
-import type { Role } from '@/types';
+import type { Role, SubRole } from '@/types';
 import {
   Activity,
   BarChart3,
   Bell,
   BookOpen,
+  Brain,
   CircleHelp,
   CircleUserRound,
   ClipboardCheck,
@@ -42,6 +43,15 @@ export const ROLE_LABELS: Record<Role, string> = {
   superadmin: 'Bosh administrator',
 };
 
+export const SUB_ROLE_LABELS: Record<SubRole, string> = {
+  psychologist: 'Psixolog',
+};
+
+export function subRoleLabel(subRole?: string | null) {
+  if (!subRole) return "Oddiy o'qituvchi";
+  return SUB_ROLE_LABELS[subRole as SubRole] ?? subRole;
+}
+
 export const ROLE_HOME: Record<Role, string> = {
   student: '/student',
   teacher: '/teacher',
@@ -65,6 +75,8 @@ export interface NavItem {
   exact?: boolean;
   // Shu yo'llarda ham faol (masalan, Testlarim -> ulashilgan testlar sahifasi)
   alsoActive?: string[];
+  // Faqat shu sub-roldagi o'qituvchiga ko'rinadi
+  subRole?: SubRole;
 }
 
 export interface NavGroup {
@@ -185,6 +197,12 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
         { label: 'Menga berilgan testlar', href: '/teacher/assigned-quizzes', icon: ClipboardCheck },
         { label: 'Baholash', href: '/teacher/grading', icon: PenLine, badge: 'pendingReviews' },
         { label: 'Kitoblarim', href: '/teacher/books', icon: BookOpen },
+        {
+          label: 'Psixologik testlar',
+          href: '/teacher/psych-tests',
+          icon: Brain,
+          subRole: 'psychologist',
+        },
         // Interaktiv doska asboblari (jonli viktorina va boshqalar)
         { label: 'Super-ustoz', href: '/super-teacher', icon: Sparkles, badge: 'boardShares' },
       ],

@@ -18,7 +18,11 @@ export function FilterPills<T extends string>({
   return (
     <div
       role="group"
-      className={cn('-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-0.5', className)}
+      // +0.5rem — -mx-1 hisobiga: aks holda joy yetarli bo'lsa ham aylantirish chizig'i chiqadi
+      className={cn(
+        '-mx-1 flex max-w-[calc(100%+0.5rem)] gap-1.5 overflow-x-auto px-1 pb-0.5',
+        className
+      )}
     >
       {options.map((option) => {
         const active = option.value === value;

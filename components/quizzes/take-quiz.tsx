@@ -12,6 +12,7 @@ import {
   Maximize,
   ShieldAlert,
   TimerOff,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -158,7 +159,7 @@ function attemptStatusPill(attempt: Attempt): { label: string; tone: StatusPillT
   if (attempt.status === 'submitted') return { label: 'Tekshirilmoqda', tone: 'warning' };
   return attempt.passed
     ? { label: `${attempt.scorePercent ?? 0} ball · o'tdi`, tone: 'success' }
-    : { label: `${attempt.scorePercent ?? 0} ball`, tone: 'neutral' };
+    : { label: `${attempt.scorePercent ?? 0} ball · o'tmadi`, tone: 'neutral' };
 }
 
 // Test ishlash: boshlash ekrani, savollar va natija. O'quvchi ham, o'ziga test
@@ -888,21 +889,27 @@ export function TakeQuiz({ id, audience }: { id: string; audience: QuizAudience 
   }
 
   // --- Boshlash ekrani ---
+  const reviewedScores = pastAttempts
+    .filter((a) => a.status === 'reviewed')
+    .map((a) => a.scorePercent ?? 0);
+  const bestScore = reviewedScores.length > 0 ? Math.max(...reviewedScores) : null;
+  const bestPassed = bestScore != null && bestScore >= quiz.passingScore;
   const maxReward = Math.round(QUIZ_MAX_REWARD * (isPremium ? PREMIUM_DIAMOND_MULTIPLIER : 1));
   const fullTimeLimit = myTargetGrade?.timeLimit ?? quiz.timeLimit;
   const questionCount =
     studentQuestionCount({ ...quiz, questions: questions.length ? questions : undefined }) ?? 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <nav aria-label="Yo'l" className="text-sm text-muted-foreground">
         <Link href={paths.list} className="hover:text-foreground">
-          Testlar
+          {hasReward ? 'Testlar' : 'Menga berilgan testlar'}
         </Link>{' '}
         / {quiz.title}
       </nav>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {/* Mobilda boshlash bloki urinishlar ro'yxatidan oldin turadi */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
         <div className="flex min-w-0 flex-col gap-5">
           <div>
             <h1 className="font-heading text-2xl font-semibold wrap-break-word sm:text-[26px]">
@@ -913,8 +920,8 @@ export function TakeQuiz({ id, audience }: { id: string; audience: QuizAudience 
 
           <div
             className={cn(
-              'grid grid-cols-2 gap-3',
-              hasReward ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+              'grid gap-2 sm:gap-3',
+              hasReward ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
             )}
           >
             {[
@@ -934,55 +941,76 @@ export function TakeQuiz({ id, audience }: { id: string; audience: QuizAudience 
                   ]
                 : []),
             ].map((stat) => (
-              <div key={stat.label} className="rounded-[18px] border border-border bg-card p-4">
+              <div
+                key={stat.label}
+                className="rounded-[18px] border border-border bg-card p-3 sm:p-4"
+              >
                 <p className="text-[13px] font-medium text-muted-foreground">{stat.label}</p>
-                <p className="mt-1 font-heading text-xl font-bold">{stat.value}</p>
+                <p className="mt-1 font-heading text-base font-bold sm:text-xl">{stat.value}</p>
               </div>
             ))}
           </div>
+        </div>
 
-          {pastAttempts.length > 0 && (
-            <section className="overflow-hidden rounded-[20px] border border-border bg-card">
-              <h2 className="border-b border-border px-5 py-4 font-bold">Urinishlarim</h2>
-              <ul>
-                {pastAttempts.map((attempt) => {
-                  const pill = attemptStatusPill(attempt);
-                  return (
-                    <li key={attempt._id} className="border-b border-muted last:border-0">
-                      <Link
-                        href={`${paths.list}/${id}/attempts/${attempt._id}`}
-                        className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-sm transition-colors hover:bg-muted/50"
-                      >
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-                          <span className="font-bold text-foreground">
-                            {attempt.attemptNumber}-urinish
-                          </span>
-                          {attempt.startedAt && (
-                            <span>{formatTashkentDateTime(attempt.startedAt)}</span>
-                          )}
-                          {attempt.durationSeconds != null && (
-                            <span>{formatDuration(attempt.durationSeconds)}</span>
-                          )}
+        {pastAttempts.length > 0 && (
+          <section className="order-last min-w-0 overflow-hidden rounded-[20px] border border-border bg-card">
+            <h2 className="border-b border-border px-5 py-4 font-bold">Urinishlarim</h2>
+            <ul>
+              {pastAttempts.map((attempt) => {
+                const pill = attemptStatusPill(attempt);
+                return (
+                  <li key={attempt._id} className="border-b border-muted last:border-0">
+                    <Link
+                      href={`${paths.list}/${id}/attempts/${attempt._id}`}
+                      className="flex items-center justify-between gap-2 px-5 py-3.5 text-sm transition-colors hover:bg-muted/50"
+                    >
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                        <span className="font-bold text-foreground">
+                          {attempt.attemptNumber}-urinish
                         </span>
+                        {attempt.startedAt && (
+                          <span>{formatTashkentDateTime(attempt.startedAt)}</span>
+                        )}
+                        {attempt.durationSeconds != null && (
+                          <span>{formatDuration(attempt.durationSeconds)}</span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
                         <StatusPill tone={pill.tone}>
                           {attempt.status === 'expired' && <TimerOff className="size-3.5" />}
                           {pill.label}
                         </StatusPill>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-        </div>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
-        <aside className="flex flex-col gap-4 rounded-[20px] border border-border bg-card p-5 lg:sticky lg:top-0">
-          <p className="text-[13px] font-semibold text-muted-foreground">Urinishlar</p>
-          <p className="flex items-baseline gap-1.5">
-            <span className="font-heading text-4xl font-bold">{attemptsLeft}</span>
-            <span className="text-sm text-muted-foreground">/ {displayedMaxAttempts} qoldi</span>
-          </p>
+        <aside className="flex flex-col gap-4 rounded-[20px] border border-border bg-card p-5 lg:sticky lg:top-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {bestScore != null && (
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <p className="text-[13px] font-semibold text-muted-foreground">Eng yaxshi natija</p>
+                <p className="mt-1 font-heading text-2xl font-bold">{bestScore} ball</p>
+              </div>
+              <StatusPill tone={bestPassed ? 'success' : 'warning'}>
+                {bestPassed ? "O'tdi" : "O'tmadi"}
+              </StatusPill>
+            </div>
+          )}
+          <div>
+            <p className="text-[13px] font-semibold text-muted-foreground">Qolgan urinishlar</p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-heading text-2xl font-bold">{attemptsLeft} ta</span>
+              <span className="text-sm text-muted-foreground">
+                jami {displayedMaxAttempts} tadan
+              </span>
+            </p>
+          </div>
 
           {startError && (
             <div className="flex items-start gap-2 rounded-xl bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive">
@@ -1028,12 +1056,14 @@ export function TakeQuiz({ id, audience }: { id: string; audience: QuizAudience 
             <>
               <Button
                 size="lg"
+                // O'tib bo'lgan bo'lsa qayta urinish — ikkinchi darajali amal
+                variant={bestPassed ? 'outline' : 'default'}
                 className="h-12 w-full text-base font-bold"
                 onClick={() => setConfirmOpen(true)}
                 disabled={startAttempt.isPending}
               >
                 {startAttempt.isPending && <Loader2 className="size-4 animate-spin" />}
-                Testni boshlash
+                {pastAttempts.length > 0 ? 'Qayta urinish' : 'Testni boshlash'}
               </Button>
               <StartQuizDialog
                 open={confirmOpen}

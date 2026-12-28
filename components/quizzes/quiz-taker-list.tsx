@@ -116,8 +116,14 @@ function getRowState(
     remaining,
     max,
     best,
-    attemptsLabel: `${remaining}/${max}`,
-    remainingLabel: remaining > 0 ? `${remaining}/${max} urinish qoldi` : null,
+    attemptsLabel:
+      remaining === 0 ? 'Tugagan' : used > 0 ? `${max} tadan ${remaining} tasi qoldi` : `${max} ta`,
+    remainingLabel:
+      remaining === 0
+        ? null
+        : used > 0
+          ? `${max} urinishdan ${remaining} tasi qoldi`
+          : `${max} ta urinish`,
     timeLimit,
   };
 
@@ -156,7 +162,7 @@ function getRowState(
         text: `Urinishlar tugadi${best != null ? ` · ${best} ball` : ''}`,
         className: 'text-muted-foreground',
       },
-      action: { label: 'Urinishlar', variant: 'outline' },
+      action: { label: 'Natijalar', variant: 'outline' },
     };
   }
 
@@ -170,14 +176,24 @@ function getRowState(
   }
 
   if (used > 0) {
+    const passed = best != null && best >= quiz.passingScore;
     return {
       ...base,
       status: { key: 'solved', label: 'Yechilgan', tone: 'success' },
       note:
         best != null
-          ? { text: `Eng yaxshi: ${best} ball`, className: 'text-success' }
+          ? passed
+            ? { text: `Eng yaxshi: ${best} ball · o'tdi`, className: 'text-success' }
+            : {
+                text: `Eng yaxshi: ${best} ball · o'tish uchun ${quiz.passingScore}`,
+                className: 'text-gold-foreground',
+              }
           : { text: 'Natija tekshirilmoqda', className: 'text-muted-foreground' },
-      action: { label: 'Urinishlar', variant: 'outline' },
+      // O'tolmagan bo'lsa — shu yerdan qayta boshlaydi; natijalar test nomi orqali ochiladi
+      action:
+        best != null && !passed
+          ? { label: 'Qayta urinish', variant: 'default', start: true }
+          : { label: 'Natijalar', variant: 'outline' },
     };
   }
 
@@ -351,9 +367,18 @@ export function QuizTakerList({
                   const state = getRowState(quiz, grade, attemptsById.get(quiz._id));
                   const loaded = attemptsById.get(quiz._id) !== undefined;
                   return (
-                    <tr key={quiz._id} className="border-t border-muted">
+                    <tr
+                      key={quiz._id}
+                      className="relative border-t border-muted transition-colors hover:bg-muted/40"
+                    >
                       <td className="px-5 py-3.5">
-                        <div className="font-bold wrap-break-word">{quiz.title}</div>
+                        {/* after: butun qator bosiladi */}
+                        <Link
+                          href={`${listHref}/${quiz._id}`}
+                          className="font-bold wrap-break-word after:absolute after:inset-0"
+                        >
+                          {quiz.title}
+                        </Link>
                         {state.note && (
                           <div
                             className={cn('mt-0.5 text-[13px] font-semibold', state.note.className)}
@@ -377,12 +402,14 @@ export function QuizTakerList({
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <QuizAction
-                          quiz={quiz}
-                          state={state}
-                          listHref={listHref}
-                          onStart={(q, s) => setToStart({ quiz: q, state: s })}
-                        />
+                        <div className="relative z-10 inline-flex">
+                          <QuizAction
+                            quiz={quiz}
+                            state={state}
+                            listHref={listHref}
+                            onStart={(q, s) => setToStart({ quiz: q, state: s })}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -399,12 +426,15 @@ export function QuizTakerList({
               return (
                 <div
                   key={quiz._id}
-                  className="flex flex-col gap-2 rounded-[18px] border border-border bg-card px-4 py-3.5"
+                  className="relative flex flex-col gap-2 rounded-[18px] border border-border bg-card px-4 py-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 text-[15px] font-bold wrap-break-word">
+                    <Link
+                      href={`${listHref}/${quiz._id}`}
+                      className="min-w-0 text-[15px] font-bold wrap-break-word after:absolute after:inset-0"
+                    >
                       {quiz.title}
-                    </span>
+                    </Link>
                     {loaded && (
                       <StatusPill tone={state.status.tone}>{state.status.label}</StatusPill>
                     )}
@@ -421,14 +451,21 @@ export function QuizTakerList({
                         state.note?.className ?? 'text-muted-foreground'
                       )}
                     >
-                      {[state.remainingLabel, state.note?.text].filter(Boolean).join(' · ')}
+                      {state.note && <span className="block">{state.note.text}</span>}
+                      {state.remainingLabel && (
+                        <span className="block font-medium text-muted-foreground">
+                          {state.remainingLabel}
+                        </span>
+                      )}
                     </span>
-                    <QuizAction
-                      quiz={quiz}
-                      state={state}
-                      listHref={listHref}
-                      onStart={(q, s) => setToStart({ quiz: q, state: s })}
-                    />
+                    <div className="relative z-10 shrink-0">
+                      <QuizAction
+                        quiz={quiz}
+                        state={state}
+                        listHref={listHref}
+                        onStart={(q, s) => setToStart({ quiz: q, state: s })}
+                      />
+                    </div>
                   </div>
                 </div>
               );

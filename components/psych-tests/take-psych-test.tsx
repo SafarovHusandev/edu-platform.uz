@@ -22,11 +22,11 @@ export function TakePsychTest({ id }: { id: string }) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Choice>>({});
 
-  if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-3xl rounded-[20px]" />;
+  if (isLoading) return <Skeleton className="mx-auto h-96 w-full max-w-6xl rounded-[20px]" />;
   // Sinf yoki vaqt to'g'ri kelmasa sababini backend aytadi
   if (error instanceof ApiError && (error.status === 400 || error.status === 403)) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-6xl">
         <PageHeader title="Psixologik test" backHref="/student/psych-tests" />
         <EmptyState icon={CalendarClock} title={error.message} />
       </div>
@@ -66,7 +66,7 @@ export function TakePsychTest({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-6xl">
       <PageHeader
         title={test.title}
         description={test.description}

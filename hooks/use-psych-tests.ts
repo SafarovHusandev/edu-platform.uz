@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, validationMessages } from '@/lib/api-client';
+import type { Paginated } from '@/types';
 
 export interface PsychType {
   code: string;
@@ -59,6 +60,22 @@ export interface PsychStats {
   test: { _id: string; title: string };
   participants: number;
   types: { code: string; name: string; topCount: number; avgScore: number }[];
+  // Har bir o'quvchi natijasini faqat testni yaratgan psixolog va admin ko'radi
+  canViewResults?: boolean;
+}
+
+export interface PsychStatsFilters {
+  grade?: number;
+  gradeLetter?: string;
+}
+
+export interface PsychStudentResult {
+  _id: string;
+  // Hisobi o'chirilgan o'quvchida null
+  student: { _id: string; name: string } | null;
+  grade: { number: number; letter: string | null };
+  ranked: { code: string; name: string; score: number }[];
+  createdAt: string;
 }
 
 export interface StudentPsychTest extends PsychSchedule {
@@ -83,6 +100,7 @@ export interface PsychResult {
   test: string;
   testTitle: string;
   student: { _id: string; name: string } | string | null;
+  grade?: { number: number | null; letter: string | null };
   topTypeCode: string;
   ranked: (PsychType & { score: number })[];
   createdAt: string;
@@ -126,7 +144,7 @@ export function useManagePsychTest(id: string) {
   });
 }
 
-export function usePsychStats(id: string, filters: { grade?: number; gradeLetter?: string }) {
+export function usePsychStats(id: string, filters: PsychStatsFilters) {
   return useQuery({
     queryKey: [KEY, 'stats', id, filters],
     queryFn: () => api.get<PsychStats>(`/psych-tests/${id}/stats`, { ...filters }),
@@ -188,6 +206,29 @@ export function useImportPsychQuestions(testId: string) {
       return queryClient.invalidateQueries({ queryKey: [KEY] });
     },
   });
+}
+
+type PsychResultsFilters = PsychStatsFilters & { search?: string };
+
+const fetchPsychResults = (id: string, params: PsychResultsFilters & { page: number; limit: number }) =>
+  api.get<Paginated<PsychStudentResult>>(`/psych-tests/${id}/results`, { ...params });
+
+export function usePsychTestResults(id: string, params: PsychResultsFilters & { page: number }) {
+  return useQuery({
+    queryKey: [KEY, 'results', id, params],
+    queryFn: () => fetchPsychResults(id, { ...params, limit: 20 }),
+    placeholderData: (prev) => prev,
+  });
+}
+
+// Excel uchun: filtrga mos hamma natija, sahifama-sahifa
+export async function fetchAllPsychResults(id: string, filters: PsychResultsFilters) {
+  const items: PsychStudentResult[] = [];
+  for (let page = 1; ; page += 1) {
+    const data = await fetchPsychResults(id, { ...filters, page, limit: 100 });
+    items.push(...data.items);
+    if (page >= data.totalPages) return items;
+  }
 }
 
 // --- O'quvchi ---

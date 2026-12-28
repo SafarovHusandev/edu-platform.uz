@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { SectionCard, StatGrid, StatTile } from '@/components/dashboard/dashboard-ui';
+import { StudentResults } from '@/components/psych-tests/student-results';
 import { TypeBarChart } from '@/components/psych-tests/type-bar-chart';
 import { usePsychBase } from '@/components/psych-tests/use-psych-base';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -59,10 +60,11 @@ export function PsychTestStats({ id }: { id: string }) {
   const { base } = usePsychBase();
   const [grade, setGrade] = useState('all');
   const [letter, setLetter] = useState('all');
-  const { data, isLoading, isError, refetch } = usePsychStats(id, {
+  const filters = {
     grade: grade === 'all' ? undefined : Number(grade),
     gradeLetter: letter === 'all' ? undefined : letter,
-  });
+  };
+  const { data, isLoading, isError, refetch } = usePsychStats(id, filters);
 
   if (isLoading) return <SkeletonTable rows={8} />;
   if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
@@ -117,6 +119,10 @@ export function PsychTestStats({ id }: { id: string }) {
               />
             </SectionCard>
           </div>
+          {data.canViewResults && (
+            // key: filtr o'zgarsa birinchi sahifadan
+            <StudentResults key={`${grade}-${letter}`} testId={id} filters={filters} />
+          )}
         </>
       )}
     </div>

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DebouncedSearch } from '@/components/ui/debounced-search';
 import { ErrorState } from '@/components/ui/error-state';
@@ -29,7 +29,7 @@ import {
   type QuizTrendDays,
   type QuizTrends,
 } from '@/hooks/use-stats';
-import { formatNumber, formatPrice } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Quiz } from '@/types';
 
@@ -43,14 +43,15 @@ type Period = '7' | '30' | '90' | 'all';
 const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: '7', label: '7 kun' },
   { value: '30', label: '30 kun' },
-  { value: '90', label: '3 oy' },
+  { value: '90', label: '90 kun' },
   { value: 'all', label: 'Butun davr' },
 ];
 
-type QuizFilter = 'all' | 'low' | 'pending' | 'unused';
-type QuizSort = 'newest' | 'worst' | 'best' | 'popular';
+type QuizFilter = 'all' | 'low' | 'pending';
+type QuizSort = 'priority' | 'newest' | 'worst' | 'best' | 'popular';
 
 const SORT_OPTIONS: { value: QuizSort; label: string }[] = [
+  { value: 'priority', label: 'Avval tekshiriladiganlar' },
   { value: 'newest', label: 'Avval yangilari' },
   { value: 'worst', label: 'Avval natijasi pastlari' },
   { value: 'best', label: 'Avval natijasi yuqorilari' },
@@ -61,7 +62,6 @@ const EMPTY_TEXT: Record<QuizFilter, string> = {
   all: 'Test topilmadi',
   low: "Natijasi past test yo'q",
   pending: "Tekshirilishi kerak bo'lgan javob yo'q",
-  unused: 'Ishlanmagan test qolmagan',
 };
 
 const attemptsOf = (quiz: Quiz) => quiz.stats?.attemptsCount ?? 0;
@@ -69,9 +69,8 @@ const passRateOf = (quiz: Quiz) => quiz.stats?.passRate ?? 0;
 const pendingOf = (quiz: Quiz) => quiz.stats?.pendingReviews ?? 0;
 
 function matchesFilter(quiz: Quiz, filter: QuizFilter) {
-  if (filter === 'low') return attemptsOf(quiz) > 0 && passRateOf(quiz) < LOW_PASS_RATE;
+  if (filter === 'low') return passRateOf(quiz) < LOW_PASS_RATE;
   if (filter === 'pending') return pendingOf(quiz) > 0;
-  if (filter === 'unused') return attemptsOf(quiz) === 0;
   return true;
 }
 
@@ -80,19 +79,22 @@ function sortQuizzes(quizzes: Quiz[], sort: QuizSort) {
   if (sort === 'newest') return quizzes;
   return [...quizzes].sort((a, b) => {
     if (sort === 'popular') return attemptsOf(b) - attemptsOf(a);
-    // Hali ishlanmagan testda natija yo'q — doim oxirida turadi
-    const aUnused = attemptsOf(a) === 0;
-    const bUnused = attemptsOf(b) === 0;
-    if (aUnused !== bUnused) return aUnused ? 1 : -1;
+    if (sort === 'priority') {
+      return Number(pendingOf(b) > 0) - Number(pendingOf(a) > 0) || passRateOf(a) - passRateOf(b);
+    }
     const diff = passRateOf(a) - passRateOf(b);
     return sort === 'worst' ? diff : -diff;
   });
 }
 
-function gradesLabel(quiz: Quiz) {
-  const grades = quiz.targetGrades.map((tg) =>
+function gradeNames(quiz: Quiz) {
+  return quiz.targetGrades.map((tg) =>
     tg.letter ? `${tg.number}-${tg.letter}` : `${tg.number}-sinf`
   );
+}
+
+function gradesLabel(quiz: Quiz) {
+  const grades = gradeNames(quiz);
   if (grades.length <= 3) return grades.join(', ');
   return `${grades.slice(0, 3).join(', ')} +${grades.length - 3}`;
 }
@@ -101,21 +103,42 @@ function gradesLabel(quiz: Quiz) {
 // davrga bog'liq emas — eski ish ham baholanishi kerak.
 function withPeriodStats(quizzes: Quiz[], trends: QuizTrends): Quiz[] {
   const byQuiz = new Map(trends.quizzes.map((row) => [row.quiz, row]));
-  return quizzes.map((quiz) => {
+  return quizzes.flatMap((quiz) => {
     const row = byQuiz.get(quiz._id);
-    return {
-      ...quiz,
-      stats: {
-        attemptsCount: row?.attempts ?? 0,
-        avgScorePercent: row?.avgScore ?? null,
-        passRate: row?.passRate ?? null,
-        pendingReviews: pendingOf(quiz),
+    if (!row || row.attempts === 0) return [];
+    return [
+      {
+        ...quiz,
+        stats: {
+          attemptsCount: row.attempts,
+          avgScorePercent: row.avgScore,
+          passRate: row.passRate,
+          pendingReviews: pendingOf(quiz),
+        },
       },
-    };
+    ];
   });
 }
 
 const percentText = (value: number | null | undefined) => (value == null ? '—' : `${value}%`);
+
+function rangeLabel(trends?: QuizTrends) {
+  const points = trends?.timeline;
+  if (!points?.length) return '';
+  const date = (iso: string) => iso.split('-').reverse().join('.');
+  return date(points[0].from) + ' – ' + date(points[points.length - 1].to);
+}
+
+function comparison(
+  current: number | null | undefined,
+  previous: number | null | undefined,
+  fallback: string
+) {
+  if (current == null || previous == null) return fallback;
+  const change = current - previous;
+  if (!change) return 'Oldingi davr bilan bir xil';
+  return (change > 0 ? '+' : '−') + Math.abs(change) + ' foiz punkt';
+}
 
 export default function TeacherStatsPage() {
   const [period, setPeriod] = useState<Period>('30');
@@ -128,9 +151,11 @@ export default function TeacherStatsPage() {
   const isLoading = statsQuery.isLoading;
 
   const quizzes = useMemo(() => {
-    if (!quizzesQuery.data || !trends) return quizzesQuery.data;
+    if (!quizzesQuery.data) return undefined;
+    if (!days) return quizzesQuery.data.filter((quiz) => attemptsOf(quiz) > 0);
+    if (!trends) return undefined;
     return withPeriodStats(quizzesQuery.data, trends);
-  }, [quizzesQuery.data, trends]);
+  }, [days, quizzesQuery.data, trends]);
 
   const pendingTotal = (quizzesQuery.data ?? []).reduce((sum, quiz) => sum + pendingOf(quiz), 0);
   const drafts = (stats?.courses.total ?? 0) - (stats?.courses.published ?? 0);
@@ -147,49 +172,101 @@ export default function TeacherStatsPage() {
         passRate: allAttempts > 0 ? Math.round(stats?.quizzes.passRate ?? 0) : null,
       };
 
+  const activeCount = quizzes?.length;
+  const refreshing = quizzesQuery.isFetching || statsQuery.isFetching || trendsQuery.isFetching;
+  function refresh() {
+    void statsQuery.refetch();
+    void quizzesQuery.refetch();
+    if (days) void trendsQuery.refetch();
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
       <PageHeader
-        title="Statistika"
-        description="Testlaringiz qanday ishlanayotgani va qaysi biriga e'tibor kerakligi"
+        title="Test statistikasi"
+        description="O‘quvchilar natijalarini solishtiring va tekshirish kerak bo‘lgan ishlarni toping."
+        actions={
+          <Button variant="outline" onClick={refresh} disabled={refreshing}>
+            <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /> Yangilash
+          </Button>
+        }
         className="mb-0"
       />
 
-      <FilterPills value={period} onChange={setPeriod} options={PERIOD_OPTIONS} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FilterPills
+          className="flex-wrap"
+          value={period}
+          onChange={setPeriod}
+          options={PERIOD_OPTIONS}
+        />
+        {trends && (
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {rangeLabel(trends)} · Toshkent vaqti
+          </span>
+        )}
+      </div>
 
       {resultsQuery.isError ? (
         <ErrorState onRetry={() => resultsQuery.refetch()} />
       ) : (
         <>
-          <StatGrid>
-            {pendingTotal > 0 && (
-              <StatTile
-                tone="attention"
-                label="Tekshirish kerak"
-                value={formatNumber(pendingTotal)}
-                hint="ta ish baholashni kutmoqda"
-                href="/teacher/grading"
-              />
-            )}
+          <StatGrid className="sm:grid-cols-2 lg:grid-cols-4">
             <StatTile
-              label="O'tish darajasi"
+              tone="primary"
+              label="O‘tish darajasi"
               value={percentText(result?.passRate)}
-              hint="o'tish balini olgan urinishlar"
+              hint={comparison(
+                result?.passRate,
+                trends?.previous.passRate,
+                'O‘tish baliga yetgan urinishlar'
+              )}
               loading={resultsLoading}
             />
             <StatTile
-              label="O'rtacha ball"
+              label="O‘rtacha ball"
               value={percentText(result?.avgScore)}
-              hint="barcha testlar bo'yicha"
+              hint={comparison(
+                result?.avgScore,
+                trends?.previous.avgScore,
+                'Har bir urinish hisobga olinadi'
+              )}
               loading={resultsLoading}
             />
             <StatTile
-              label="Urinishlar"
+              label="Topshirilgan ishlar"
               value={formatNumber(result?.attempts ?? 0)}
-              hint={`${formatNumber(trends?.quizzes.length ?? stats?.quizzes.totalQuizzes ?? 0)} ta testda`}
+              hint={
+                trends
+                  ? 'Oldingi davrda ' + formatNumber(trends.previous.attempts) + ' ta'
+                  : 'Qayta urinishlar bilan'
+              }
               loading={resultsLoading}
+            />
+            <StatTile
+              label="Ishlangan testlar"
+              value={activeCount == null ? '—' : formatNumber(activeCount)}
+              hint="Kamida bir marta topshirilgan"
+              loading={resultsLoading || quizzesQuery.isLoading}
             />
           </StatGrid>
+          <div className="space-y-2 text-sm text-muted-foreground empty:hidden">
+            {pendingTotal > 0 && (
+              <Link
+                href="/teacher/grading"
+                className="flex items-center justify-between gap-3 rounded-xl bg-gold-soft p-4 text-gold-foreground hover:underline"
+              >
+                <span>
+                  <strong>Tekshirish kerak · {pendingTotal} ta ish (butun davr)</strong>
+                  <span className="mt-1 block">
+                    Baholanmagan javoblar ham hisobga kiradi. Tekshiruvdan so‘ng natijalar
+                    o‘zgarishi mumkin.
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0" />
+              </Link>
+            )}
+          </div>
         </>
       )}
 
@@ -205,12 +282,12 @@ export default function TeacherStatsPage() {
               <ErrorState onRetry={() => quizzesQuery.refetch()} />
             </div>
           ) : !quizzes ? (
-            <div className="space-y-3 p-5">
+            <div className="space-y-3 p-5" role="status" aria-label="Natijalar yuklanmoqda">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />
               ))}
             </div>
-          ) : quizzes.length === 0 ? (
+          ) : quizzesQuery.data?.length === 0 ? (
             <div className="flex flex-col items-start gap-3 p-5">
               <p className="text-muted-foreground">
                 Hali test yaratmagansiz. O&apos;quvchilar test ishlagach, natijalar shu yerda
@@ -220,15 +297,22 @@ export default function TeacherStatsPage() {
                 <Plus className="size-4" /> Birinchi testni yaratish
               </Button>
             </div>
+          ) : quizzes.length === 0 ? (
+            <p role="status" className="p-5 text-muted-foreground">
+              {days
+                ? 'Bu davrda test topshirilmagan. Boshqa davrni tanlang.'
+                : 'Hali hech kim test topshirmagan.'}
+            </p>
           ) : (
             <QuizResults quizzes={quizzes} inPeriod={days !== null} isLoading={resultsLoading} />
           )}
         </SectionCard>
       )}
 
+      {statsQuery.isError && days && <ErrorState onRetry={() => statsQuery.refetch()} />}
       {!statsQuery.isError && (
         <SectionCard
-          title="Kurslar"
+          title="Kurslar · butun davr"
           action={<SectionLink href="/teacher/courses">Kurslarim</SectionLink>}
         >
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
@@ -251,7 +335,7 @@ export default function TeacherStatsPage() {
               />
             )}
             {stats && stats.revenue.total > 0 && (
-              <CourseFact label="Jami daromad" value={formatPrice(stats.revenue.total)} />
+              <CourseFact label="Jami daromad" value={formatMoney(stats.revenue.total)} />
             )}
           </dl>
         </SectionCard>
@@ -290,7 +374,7 @@ function QuizResults({
   isLoading: boolean;
 }) {
   const [filter, setFilter] = useState<QuizFilter>('all');
-  const [sort, setSort] = useState<QuizSort>('newest');
+  const [sort, setSort] = useState<QuizSort>('priority');
   const [search, setSearch] = useState('');
   const [visible, setVisible] = useState(PAGE_SIZE);
 
@@ -299,32 +383,36 @@ function QuizResults({
     setVisible(PAGE_SIZE);
   }, []);
 
+  const searched = useMemo(() => {
+    const normalize = (text: string) => text.toLowerCase().replace(/[\s'’‘ʻʼ-]/g, '');
+    const term = normalize(search);
+    return quizzes.filter(
+      (q) => !term || [q.title, ...gradeNames(q)].some((v) => normalize(v).includes(term))
+    );
+  }, [quizzes, search]);
+
   const filterOptions = useMemo(() => {
     const count = (value: QuizFilter) =>
-      isLoading ? undefined : quizzes.filter((q) => matchesFilter(q, value)).length;
+      isLoading ? undefined : searched.filter((q) => matchesFilter(q, value)).length;
     return [
-      { value: 'all' as const, label: 'Barchasi', count: quizzes.length },
+      { value: 'all' as const, label: 'Barchasi', count: searched.length },
       { value: 'low' as const, label: 'Natijasi past', count: count('low') },
       {
         value: 'pending' as const,
         label: 'Tekshirish kerak',
         count: count('pending'),
       },
-      {
-        value: 'unused' as const,
-        label: inPeriod ? 'Ishlanmagan' : 'Hali ishlanmagan',
-        count: count('unused'),
-      },
     ];
-  }, [quizzes, inPeriod, isLoading]);
+  }, [searched, isLoading]);
 
-  const rows = useMemo(() => {
-    const term = search.toLowerCase();
-    return sortQuizzes(
-      quizzes.filter((q) => matchesFilter(q, filter) && q.title.toLowerCase().includes(term)),
-      sort
-    );
-  }, [quizzes, filter, search, sort]);
+  const rows = useMemo(
+    () =>
+      sortQuizzes(
+        searched.filter((q) => matchesFilter(q, filter)),
+        sort
+      ),
+    [searched, filter, sort]
+  );
 
   return (
     <>
@@ -333,15 +421,15 @@ function QuizResults({
           <DebouncedSearch
             initial={search}
             onSearch={onSearch}
-            placeholder="Test nomi bo'yicha qidirish"
-            label="Test qidirish"
+            placeholder="Test nomi yoki sinf, masalan 6-B"
+            label="Test nomi yoki sinf bo‘yicha qidirish"
             className="flex-1"
             inputClassName="h-11 rounded-xl"
           />
           <Select
             value={sort}
             onValueChange={(v) => {
-              setSort(v ?? 'newest');
+              setSort(v ?? 'priority');
               setVisible(PAGE_SIZE);
             }}
             items={SORT_OPTIONS}
@@ -368,7 +456,13 @@ function QuizResults({
             setVisible(PAGE_SIZE);
           }}
           options={filterOptions}
+          className="flex-wrap"
         />
+        {filter === 'pending' && inPeriod && (
+          <p className="text-[13px] text-muted-foreground">
+            Tekshirish navbati butun davrni qamrab oladi. Ballar faqat tanlangan davr uchun.
+          </p>
+        )}
         {filter === 'low' && (
           <p className="text-[13px] text-muted-foreground">
             O&apos;tish darajasi {LOW_PASS_RATE}% dan past testlar. Mavzuni takrorlash yoki
@@ -384,9 +478,20 @@ function QuizResults({
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="p-5 text-muted-foreground">
-          {search ? `"${search}" bo'yicha test topilmadi` : EMPTY_TEXT[filter]}
-        </p>
+        <div className="flex flex-wrap items-center gap-3 p-5" role="status">
+          <span className="text-muted-foreground">
+            {search ? 'Tanlangan filtr va qidiruvga mos test yo‘q' : EMPTY_TEXT[filter]}
+          </span>
+          <Button
+            variant="outline"
+            onClick={() => {
+              onSearch('');
+              setFilter('all');
+            }}
+          >
+            Barcha testlarni ko‘rsatish
+          </Button>
+        </div>
       ) : (
         <ul>
           {rows.slice(0, visible).map((quiz) => (
@@ -412,8 +517,8 @@ function QuizRow({ quiz, inPeriod }: { quiz: Quiz; inPeriod: boolean }) {
   const pending = pendingOf(quiz);
   const details = [
     gradesLabel(quiz),
-    attempts > 0 && `${formatNumber(attempts)} ta urinish`,
-    attempts > 0 && `o'rtacha ball ${Math.round(quiz.stats?.avgScorePercent ?? 0)}%`,
+    `${formatNumber(attempts)} ta urinish`,
+    `o'rtacha ball ${Math.round(quiz.stats?.avgScorePercent ?? 0)}%`,
   ].filter(Boolean);
 
   return (
@@ -426,8 +531,13 @@ function QuizRow({ quiz, inPeriod }: { quiz: Quiz; inPeriod: boolean }) {
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="min-w-0 font-semibold break-words">{quiz.title}</span>
+              {passRate < LOW_PASS_RATE && <StatusPill tone="danger">Natijasi past</StatusPill>}
               {!quiz.isActive && <StatusPill tone="neutral">Qoralama</StatusPill>}
-              {pending > 0 && <StatusPill tone="warning">{pending} ta tekshirilmagan</StatusPill>}
+              {pending > 0 && (
+                <StatusPill tone="warning">
+                  {pending} ta tekshirilmagan{inPeriod && ' · jami'}
+                </StatusPill>
+              )}
             </span>
             {details.length > 0 && (
               <span className="mt-0.5 block text-[13px] text-muted-foreground">
@@ -436,32 +546,24 @@ function QuizRow({ quiz, inPeriod }: { quiz: Quiz; inPeriod: boolean }) {
             )}
           </span>
 
-          <span className="block shrink-0 sm:w-56">
-            {attempts === 0 ? (
-              <span className="text-[13px] text-muted-foreground">
-                {inPeriod ? 'Bu davrda hech kim ishlamagan' : 'Hali hech kim ishlamagan'}
-              </span>
-            ) : (
-              <>
-                <span className="mb-1.5 flex justify-between text-[13px]">
-                  <span className="text-muted-foreground">O&apos;tish darajasi</span>
-                  <span className="font-semibold tabular-nums">{passRate}%</span>
-                </span>
-                <span className="block h-2 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className={cn(
-                      'block h-full rounded-full',
-                      passRate < LOW_PASS_RATE
-                        ? 'bg-destructive'
-                        : passRate < GOOD_PASS_RATE
-                          ? 'bg-gold'
-                          : 'bg-success'
-                    )}
-                    style={{ width: `${passRate}%` }}
-                  />
-                </span>
-              </>
-            )}
+          <span className="block shrink-0 sm:w-48 lg:w-56">
+            <span className="mb-1.5 flex justify-between text-[13px]">
+              <span className="text-muted-foreground">O&apos;tish darajasi</span>
+              <span className="font-semibold tabular-nums">{passRate}%</span>
+            </span>
+            <span className="block h-2 overflow-hidden rounded-full bg-muted">
+              <span
+                className={cn(
+                  'block h-full rounded-full',
+                  passRate < LOW_PASS_RATE
+                    ? 'bg-destructive'
+                    : passRate < GOOD_PASS_RATE
+                      ? 'bg-gold'
+                      : 'bg-success'
+                )}
+                style={{ width: `${passRate}%` }}
+              />
+            </span>
           </span>
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

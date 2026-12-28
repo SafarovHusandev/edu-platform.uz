@@ -91,6 +91,7 @@ const ADMIN_NAV: NavGroup[] = [
       { label: 'Foydalanuvchilar', href: '/admin/users', icon: Users, badge: 'pendingUsers' },
       { label: 'Kurslar', href: '/admin/courses', icon: GraduationCap },
       { label: 'Testlar', href: '/admin/quizzes', icon: ClipboardList },
+      { label: 'Psixologik testlar', href: '/admin/psych-tests', icon: Brain },
       { label: 'Mukofotlar katalogi', href: '/admin/rewards', icon: Gift },
       {
         label: "Mukofot so'rovlari",
@@ -158,6 +159,7 @@ export const NAV_GROUPS: Record<Role, NavGroup[]> = {
         { label: 'Asosiy', href: '/student', icon: House, exact: true },
         { label: 'Kurslarim', href: '/student/courses', icon: GraduationCap },
         { label: 'Testlar', href: '/student/quizzes', icon: ClipboardList },
+        { label: 'Psixologik testlar', href: '/student/psych-tests', icon: Brain },
         { label: 'Kutubxona', href: '/library', icon: Library },
         { label: 'Sertifikatlar', href: '/student/certificates', icon: ScrollText },
       ],

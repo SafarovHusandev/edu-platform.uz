@@ -1,0 +1,220 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { api, validationMessages } from '@/lib/api-client';
+
+export interface PsychType {
+  code: string;
+  name: string;
+  description?: string;
+  professions?: string[];
+}
+
+export interface PsychTest {
+  _id: string;
+  title: string;
+  description?: string;
+  types: PsychType[];
+  isActive: boolean;
+  // Yaratgan foydalanuvchi o'chirilgan bo'lsa null
+  createdBy?: { _id: string; name: string } | null;
+}
+
+export type PsychTestListItem = PsychTest & { questionCount: number; participants: number };
+
+export interface PsychOption {
+  label: string;
+  typeCode: string;
+}
+
+export interface PsychQuestion {
+  _id: string;
+  order: number;
+  optionA: PsychOption;
+  optionB: PsychOption;
+}
+
+export interface PsychTestPayload {
+  title: string;
+  description: string;
+  isActive: boolean;
+  types: PsychType[];
+}
+
+export type PsychQuestionPayload = Omit<PsychQuestion, '_id'>;
+
+export interface PsychStats {
+  test: { _id: string; title: string };
+  participants: number;
+  types: { code: string; name: string; topCount: number; avgScore: number }[];
+}
+
+export interface StudentPsychTest {
+  _id: string;
+  title: string;
+  description?: string;
+  questionCount: number;
+  lastResult: { _id: string; createdAt: string } | null;
+}
+
+export interface StudentPsychQuestion {
+  _id: string;
+  order: number;
+  optionA: { label: string };
+  optionB: { label: string };
+}
+
+export interface PsychResult {
+  _id: string;
+  test: string;
+  testTitle: string;
+  student: { _id: string; name: string } | string | null;
+  topTypeCode: string;
+  ranked: (PsychType & { score: number })[];
+  createdAt: string;
+}
+
+const KEY = 'psych-tests';
+
+function errorMessage(error: unknown, fallback: string) {
+  const messages = validationMessages(error);
+  if (messages.length) return messages.join('\n');
+  return error instanceof Error ? error.message : fallback;
+}
+
+// Har bir o'zgarishdan keyin ro'yxat, test va statistika birga yangilanadi
+function usePsychMutation<V, R>(fn: (values: V) => Promise<R>, success: string, fallback: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      toast.success(success);
+      return queryClient.invalidateQueries({ queryKey: [KEY] });
+    },
+    onError: (error) => toast.error(errorMessage(error, fallback)),
+  });
+}
+
+// --- Boshqaruv (admin, psixolog) ---
+
+export function useManagePsychTests() {
+  return useQuery({
+    queryKey: [KEY, 'manage'],
+    queryFn: async () => (await api.get<{ tests: PsychTestListItem[] }>('/psych-tests/manage')).tests,
+  });
+}
+
+export function useManagePsychTest(id: string) {
+  return useQuery({
+    queryKey: [KEY, 'manage', id],
+    queryFn: () =>
+      api.get<{ test: PsychTest; questions: PsychQuestion[] }>(`/psych-tests/${id}/manage`),
+  });
+}
+
+export function usePsychStats(id: string, filters: { grade?: number; gradeLetter?: string }) {
+  return useQuery({
+    queryKey: [KEY, 'stats', id, filters],
+    queryFn: () => api.get<PsychStats>(`/psych-tests/${id}/stats`, { ...filters }),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useSavePsychTest(id?: string) {
+  return usePsychMutation(
+    async (payload: PsychTestPayload) => {
+      const res = id
+        ? await api.put<{ test: PsychTest }>(`/psych-tests/${id}`, payload)
+        : await api.post<{ test: PsychTest }>('/psych-tests', payload);
+      return res.test;
+    },
+    id ? 'Test yangilandi' : 'Test yaratildi',
+    'Testni saqlashda xatolik'
+  );
+}
+
+export function useDeletePsychTest() {
+  return usePsychMutation(
+    (id: string) => api.delete(`/psych-tests/${id}`),
+    "Test o'chirildi",
+    "Testni o'chirishda xatolik"
+  );
+}
+
+export function useSavePsychQuestion(testId: string, questionId?: string) {
+  const path = `/psych-tests/${testId}/questions`;
+  return usePsychMutation(
+    (payload: PsychQuestionPayload) =>
+      questionId ? api.put(`${path}/${questionId}`, payload) : api.post(path, payload),
+    questionId ? 'Savol yangilandi' : "Savol qo'shildi",
+    'Savolni saqlashda xatolik'
+  );
+}
+
+export function useDeletePsychQuestion(testId: string) {
+  return usePsychMutation(
+    (questionId: string) => api.delete(`/psych-tests/${testId}/questions/${questionId}`),
+    "Savol o'chirildi",
+    "Savolni o'chirishda xatolik"
+  );
+}
+
+// Xatolar toast emas, oynaning o'zida qator raqamlari bilan ko'rsatiladi
+export function useImportPsychQuestions(testId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return api.post<{ added: number }>(`/psych-tests/${testId}/questions/bulk-import`, formData);
+    },
+    onSuccess: ({ added }) => {
+      toast.success(`${added} ta savol qo'shildi`);
+      return queryClient.invalidateQueries({ queryKey: [KEY] });
+    },
+  });
+}
+
+// --- O'quvchi ---
+
+export function useStudentPsychTests() {
+  return useQuery({
+    queryKey: [KEY, 'student'],
+    queryFn: async () => (await api.get<{ tests: StudentPsychTest[] }>('/psych-tests')).tests,
+  });
+}
+
+// Test ishlanayotganda savollar almashib qolmasin: qayta so'ralmaydi, keyingi kirishda yangidan
+export function useStudentPsychTest(id: string) {
+  return useQuery({
+    queryKey: [KEY, 'student', id],
+    queryFn: () =>
+      api.get<{
+        test: Pick<StudentPsychTest, '_id' | 'title' | 'description'>;
+        questions: StudentPsychQuestion[];
+      }>(`/psych-tests/${id}`),
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
+export function useSubmitPsychTest(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (answers: { question: string; choice: 'A' | 'B' }[]) =>
+      (await api.post<{ result: PsychResult }>(`/psych-tests/${id}/submit`, { answers })).result,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY, 'student'], exact: true });
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Javoblarni yuborishda xatolik')),
+  });
+}
+
+export function usePsychResult(testId: string, resultId: string) {
+  return useQuery({
+    queryKey: [KEY, 'result', testId, resultId],
+    queryFn: async () =>
+      (await api.get<{ result: PsychResult }>(`/psych-tests/${testId}/results/${resultId}`)).result,
+  });
+}

@@ -1,0 +1,180 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { BarChart3, ListChecks, Pencil, Plus, Upload } from 'lucide-react';
+import { SectionCard, StatusPill } from '@/components/dashboard/dashboard-ui';
+import { ConfirmDelete } from '@/components/psych-tests/confirm-delete';
+import { ImportPsychQuestionsDialog } from '@/components/psych-tests/import-questions-dialog';
+import { PsychQuestionFormDialog } from '@/components/psych-tests/question-form-dialog';
+import { PsychTestFormDialog } from '@/components/psych-tests/test-form-dialog';
+import { usePsychBase } from '@/components/psych-tests/use-psych-base';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { SkeletonTable } from '@/components/ui/skeleton';
+import {
+  useDeletePsychQuestion,
+  useManagePsychTest,
+  type PsychOption,
+  type PsychQuestion,
+} from '@/hooks/use-psych-tests';
+
+function OptionCell({ option }: { option: PsychOption }) {
+  return (
+    <td className="px-3 py-3">
+      <span className="flex items-center gap-2">
+        <StatusPill tone="primary">{option.typeCode}</StatusPill>
+        <span className="font-semibold wrap-anywhere">{option.label}</span>
+      </span>
+    </td>
+  );
+}
+
+export function ManagePsychTest({ id }: { id: string }) {
+  const { base, canEdit } = usePsychBase();
+  const { data, isLoading, isError, refetch } = useManagePsychTest(id);
+  const deleteQuestion = useDeletePsychQuestion(id);
+  const [dialog, setDialog] = useState<'test' | 'import' | 'create' | PsychQuestion | null>(null);
+  const close = () => setDialog(null);
+
+  if (isLoading) return <SkeletonTable rows={8} />;
+  if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
+
+  const { test, questions } = data;
+  const editable = canEdit(test);
+  const nextOrder = Math.max(0, ...questions.map((q) => q.order)) + 1;
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <PageHeader
+        className="mb-0"
+        title={test.title}
+        description={test.description}
+        backHref={base}
+        actions={
+          <>
+            <Button variant="outline" render={<Link href={`${base}/${id}/stats`} />}>
+              <BarChart3 className="size-4" /> Statistika
+            </Button>
+            {editable && (
+              <Button variant="outline" onClick={() => setDialog('test')}>
+                <Pencil className="size-4" /> Tahrirlash
+              </Button>
+            )}
+          </>
+        }
+      />
+      {!editable && (
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+          Bu testni {test.createdBy?.name ?? 'boshqa foydalanuvchi'} yaratgan. Siz uni
+          ko&apos;ra olasiz, lekin o&apos;zgartira olmaysiz.
+        </p>
+      )}
+
+      <SectionCard title={`Tiplar · ${test.types.length}`}>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {test.types.map((type) => (
+            <li key={type.code} className="rounded-xl bg-muted/50 p-3 text-sm">
+              <p className="flex items-center gap-2 font-semibold">
+                <StatusPill tone="primary">{type.code}</StatusPill> {type.name}
+              </p>
+              {type.description && <p className="mt-1.5">{type.description}</p>}
+              {!!type.professions?.length && (
+                <p className="mt-1 text-muted-foreground">{type.professions.join(', ')}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
+      <SectionCard
+        flush
+        title={`Savollar · ${questions.length}`}
+        action={
+          editable && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setDialog('import')}>
+                <Upload className="size-3.5" /> Excel&apos;dan yuklash
+              </Button>
+              <Button size="sm" onClick={() => setDialog('create')}>
+                <Plus className="size-3.5" /> Savol
+              </Button>
+            </div>
+          )
+        }
+      >
+        {questions.length === 0 ? (
+          <EmptyState
+            className="m-5"
+            icon={ListChecks}
+            title="Hali savol yo'q"
+            description="Savol qo'shilmaguncha test o'quvchilarga ko'rinmaydi."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] border-collapse text-sm">
+              <thead>
+                <tr className="bg-muted/50 text-left text-[13px] text-muted-foreground">
+                  <th className="w-14 px-5 py-3 font-semibold">№</th>
+                  <th className="px-3 py-3 font-semibold">A varianti</th>
+                  <th className="px-3 py-3 font-semibold">B varianti</th>
+                  {editable && <th className="px-5 py-3" />}
+                </tr>
+              </thead>
+              <tbody>
+                {questions.map((question) => (
+                  <tr key={question._id} className="border-t border-muted">
+                    <td className="px-5 py-3 tabular-nums">{question.order}</td>
+                    <OptionCell option={question.optionA} />
+                    <OptionCell option={question.optionB} />
+                    {editable && (
+                      <td className="px-5 py-3">
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`${question.order}-savolni tahrirlash`}
+                            onClick={() => setDialog(question)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <ConfirmDelete
+                            label={`${question.order}-savolni o'chirish`}
+                            title={`${question.order}-savolni o'chirasizmi?`}
+                            description={`"${question.optionA.label}" yoki "${question.optionB.label}". Oldingi natijalar o'zgarmaydi.`}
+                            onConfirm={() => deleteQuestion.mutate(question._id)}
+                          />
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {dialog === 'test' && <PsychTestFormDialog test={test} onClose={close} />}
+      {dialog === 'import' && (
+        <ImportPsychQuestionsDialog
+          testId={id}
+          types={test.types}
+          nextOrder={nextOrder}
+          onClose={close}
+        />
+      )}
+      {(dialog === 'create' || (dialog && typeof dialog === 'object')) && (
+        <PsychQuestionFormDialog
+          testId={id}
+          types={test.types}
+          question={typeof dialog === 'object' ? dialog : undefined}
+          nextOrder={nextOrder}
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ import { CheckCircle2, ExternalLink, Loader2, RefreshCw, XCircle } from 'lucide-
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api-client';
 import { completeQrLogin } from '@/hooks/use-auth';
+import { cn } from '@/lib/utils';
 import type { User } from '@/types';
 
 interface QrSession {
@@ -28,9 +29,14 @@ type QrStatusResponse =
 
 type ViewState =
   | { kind: 'loading' }
-  | { kind: 'pending' | 'scanned'; session: QrSession }
+  | { kind: 'pending' | 'scanned'; session: QrSession; deadline: number }
   | { kind: 'expired' | 'rejected'; session: QrSession | null }
   | { kind: 'error'; message: string };
+
+// Backenddagi QR_LOGIN_TTL_MS bilan bir xil bo'lishi kerak. Sanoq session.expiresAt'dan emas,
+// QR kelgan paytdan yuritiladi: kompyuter soati noto'g'ri bo'lsa ham qolgan vaqt to'g'ri chiqadi
+const QR_TTL_SECONDS = 2 * 60;
+const QR_EXPIRING_SECONDS = 15;
 
 // Sahifa ochiq qolib ketsa QR cheksiz yangilanavermasligi uchun (har biri 2 daqiqa)
 const MAX_AUTO_REFRESHES = 4;
@@ -49,6 +55,46 @@ const sleep = (ms: number, signal: AbortSignal) =>
       { once: true }
     );
   });
+
+const formatTime = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+// QR kod muddati tugashigacha qolgan vaqt: 2:00 → 0:00
+function QrCountdown({ deadline }: { deadline: number }) {
+  const [left, setLeft] = useState(QR_TTL_SECONDS);
+
+  useEffect(() => {
+    // Har safar deadline'dan hisoblanadi — brauzer fon tabda taymerni sekinlatsa ham adashmaydi
+    const timer = setInterval(() => {
+      setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    }, 250);
+    return () => clearInterval(timer);
+  }, [deadline]);
+
+  const expiring = left <= QR_EXPIRING_SECONDS;
+
+  return (
+    <div role="timer" className="flex w-full flex-col items-center gap-2 text-sm">
+      <p className="text-muted-foreground">
+        {left > 0 ? (
+          <>
+            QR kod amal qiladi:{' '}
+            <span
+              className={cn(
+                'font-semibold tabular-nums',
+                expiring ? 'text-destructive' : 'text-foreground'
+              )}
+            >
+              {formatTime(left)}
+            </span>
+          </>
+        ) : (
+          'QR kod muddati tugadi…'
+        )}
+      </p>
+    </div>
+  );
+}
 
 export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
   const [state, setState] = useState<ViewState>({ kind: 'loading' });
@@ -80,8 +126,9 @@ export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
       }
       if (signal.aborted) return;
 
+      const deadline = Date.now() + QR_TTL_SECONDS * 1000;
       let known: 'pending' | 'scanned' = 'pending';
-      setState({ kind: 'pending', session });
+      setState({ kind: 'pending', session, deadline });
 
       while (!signal.aborted) {
         try {
@@ -99,7 +146,7 @@ export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
           }
           if (res.status === 'pending' || res.status === 'scanned') {
             known = res.status;
-            setState({ kind: res.status, session });
+            setState({ kind: res.status, session, deadline });
             continue;
           }
           if (res.status === 'expired' && autoRefreshes.current < MAX_AUTO_REFRESHES) {
@@ -152,7 +199,9 @@ export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
               className={isStale || state.kind === 'scanned' ? 'opacity-15 blur-[2px]' : undefined}
             />
           ) : (
-            state.kind === 'loading' && <Loader2 className="size-8 animate-spin text-muted-foreground" />
+            state.kind === 'loading' && (
+              <Loader2 className="size-8 animate-spin text-muted-foreground" />
+            )
           )}
         </div>
 
@@ -160,7 +209,9 @@ export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
             <CheckCircle2 className="size-10 text-success" />
             <p className="font-semibold text-slate-900">Skanerlandi</p>
-            <p className="text-sm text-slate-600">Telegram&apos;da «✅ Tasdiqlash» tugmasini bosing</p>
+            <p className="text-sm text-slate-600">
+              Telegram&apos;da «✅ Tasdiqlash» tugmasini bosing
+            </p>
           </div>
         )}
 
@@ -177,6 +228,11 @@ export function TelegramQrLogin({ onSuccess }: { onSuccess: () => void }) {
             </Button>
           </div>
         )}
+      </div>
+
+      {/* Joyi doim band — QR yangilanganda pastdagi qism sakramaydi */}
+      <div className="h-3 w-[220px]">
+        {'deadline' in state && <QrCountdown key={state.deadline} deadline={state.deadline} />}
       </div>
 
       <ol className="flex w-full flex-col gap-2.5 rounded-[18px] border border-border bg-card p-4 text-[15px]">

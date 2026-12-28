@@ -1,6 +1,6 @@
 "use client"
 
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type { Paginated, TeacherRanking, TeacherStats } from "@/types"
 
@@ -63,7 +63,11 @@ export interface QuizTrends {
 }
 
 // days berilmasa (butun davr) so'rov yuborilmaydi
-export function useTeacherQuizTrends(days: QuizTrendDays | null) {
+// keepPrevious — davr almashganda yangi javob kelguncha eskisi ko'rinib turadi
+export function useTeacherQuizTrends(
+  days: QuizTrendDays | null,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {}
+) {
   return useQuery({
     queryKey: ["teacher-stats", "quizzes", days],
     queryFn: async () => {
@@ -71,6 +75,7 @@ export function useTeacherQuizTrends(days: QuizTrendDays | null) {
       return res.trends
     },
     enabled: days !== null,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
   })
 }
 

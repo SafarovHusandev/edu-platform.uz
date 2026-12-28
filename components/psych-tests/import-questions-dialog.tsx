@@ -43,9 +43,9 @@ export function ImportPsychQuestionsDialog({
         {
           order: nextOrder,
           optionA_label: 'Birinchi variant',
-          optionA_type: types[0]?.code ?? '',
+          optionA_type: types[0]?.code ?? 'R',
           optionB_label: 'Ikkinchi variant',
-          optionB_type: types[1]?.code ?? '',
+          optionB_type: types[1]?.code ?? 'S',
         },
       ],
       COLUMNS.map((key) => ({ key, label: key })),
@@ -59,8 +59,10 @@ export function ImportPsychQuestionsDialog({
         <DialogHeader>
           <DialogTitle>Savollarni Excel&apos;dan yuklash</DialogTitle>
           <DialogDescription>
-            Birinchi qatorda ustun nomlari turadi: {COLUMNS.join(', ')}. Tip kodlari:{' '}
-            {types.map((type) => type.code).join(', ')}.
+            Birinchi qatorda ustun nomlari turadi: {COLUMNS.join(', ')}.{' '}
+            {types.length > 0
+              ? `Tip kodlari: ${types.map((type) => type.code).join(', ')}.`
+              : "Tiplar fayldagi kodlardan o'zi yaratiladi (masalan R, S), nomini keyin yozasiz."}
           </DialogDescription>
         </DialogHeader>
         <Button variant="outline" className="self-start" onClick={downloadTemplate}>

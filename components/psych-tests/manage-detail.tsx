@@ -73,21 +73,35 @@ export function ManagePsychTest({ id }: { id: string }) {
         </p>
       )}
 
-      <SectionCard title={`Tiplar · ${test.types.length}`}>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {test.types.map((type) => (
-            <li key={type.code} className="rounded-xl bg-muted/50 p-3 text-sm">
-              <p className="flex items-center gap-2 font-semibold">
-                <StatusPill tone="primary">{type.code}</StatusPill> {type.name}
-              </p>
-              {type.description && <p className="mt-1.5">{type.description}</p>}
-              {!!type.professions?.length && (
-                <p className="mt-1 text-muted-foreground">{type.professions.join(', ')}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </SectionCard>
+      {editable && !test.isActive && questions.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          <p>
+            Test hozircha o&apos;quvchilarga ko&apos;rinmaydi. Tiplarga nom bering va testni
+            faollashtiring: o&apos;quvchi natijasida shu nomlar chiqadi.
+          </p>
+          <Button onClick={() => setDialog('test')}>
+            <Pencil className="size-4" /> Nom berish va yoqish
+          </Button>
+        </div>
+      )}
+
+      {test.types.length > 0 && (
+        <SectionCard title={`Tiplar · ${test.types.length}`}>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {test.types.map((type) => (
+              <li key={type.code} className="rounded-xl bg-muted/50 p-3 text-sm">
+                <p className="flex items-center gap-2 font-semibold">
+                  <StatusPill tone="primary">{type.code}</StatusPill> {type.name}
+                </p>
+                {type.description && <p className="mt-1.5">{type.description}</p>}
+                {!!type.professions?.length && (
+                  <p className="mt-1 text-muted-foreground">{type.professions.join(', ')}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
 
       <SectionCard
         flush
@@ -98,9 +112,11 @@ export function ManagePsychTest({ id }: { id: string }) {
               <Button variant="outline" size="sm" onClick={() => setDialog('import')}>
                 <Upload className="size-3.5" /> Excel&apos;dan yuklash
               </Button>
-              <Button size="sm" onClick={() => setDialog('create')}>
-                <Plus className="size-3.5" /> Savol
-              </Button>
+              {test.types.length > 0 && (
+                <Button size="sm" onClick={() => setDialog('create')}>
+                  <Plus className="size-3.5" /> Savol
+                </Button>
+              )}
             </div>
           )
         }
@@ -110,7 +126,11 @@ export function ManagePsychTest({ id }: { id: string }) {
             className="m-5"
             icon={ListChecks}
             title="Hali savol yo'q"
-            description="Savol qo'shilmaguncha test o'quvchilarga ko'rinmaydi."
+            description={
+              editable && test.types.length === 0
+                ? "Excel faylni yuklang, tiplar undan o'zi olinadi. Savollarni qo'lda yozmoqchi bo'lsangiz, avval \"Tahrirlash\" orqali tip qo'shing."
+                : "Savol qo'shilmaguncha test o'quvchilarga ko'rinmaydi."
+            }
           />
         ) : (
           <div className="overflow-x-auto">

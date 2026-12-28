@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { BarChart3, Brain, Plus } from 'lucide-react';
 import { StatusPill } from '@/components/dashboard/dashboard-ui';
 import { ConfirmDelete } from '@/components/psych-tests/confirm-delete';
+import { ImportPsychQuestionsDialog } from '@/components/psych-tests/import-questions-dialog';
 import { PsychTestFormDialog } from '@/components/psych-tests/test-form-dialog';
 import { usePsychBase } from '@/components/psych-tests/use-psych-base';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,11 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { SkeletonTable } from '@/components/ui/skeleton';
-import { useDeletePsychTest, useManagePsychTests } from '@/hooks/use-psych-tests';
+import {
+  useDeletePsychTest,
+  useManagePsychTests,
+  type PsychTest,
+} from '@/hooks/use-psych-tests';
 import { formatNumber } from '@/lib/format';
 
 export function ManagePsychTests() {
@@ -22,6 +27,7 @@ export function ManagePsychTests() {
   const { data: tests, isLoading, isError, refetch } = useManagePsychTests();
   const deleteTest = useDeletePsychTest();
   const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<PsychTest | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-6xl">
@@ -108,9 +114,18 @@ export function ManagePsychTests() {
       )}
 
       {creating && (
-        <PsychTestFormDialog
-          onClose={() => setCreating(false)}
-          onSaved={(test) => router.push(`${base}/${test._id}`)}
+        <PsychTestFormDialog onClose={() => setCreating(false)} onSaved={setCreated} />
+      )}
+      {/* Yangi testga darhol savol yuklash. Yuklansa ham, yopilsa ham test sahifasiga o'tadi */}
+      {created && (
+        <ImportPsychQuestionsDialog
+          testId={created._id}
+          types={created.types}
+          nextOrder={1}
+          onClose={() => {
+            setCreated(null);
+            router.push(`${base}/${created._id}`);
+          }}
         />
       )}
     </div>

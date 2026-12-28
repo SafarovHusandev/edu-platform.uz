@@ -7,6 +7,7 @@ import { Bell, Crown, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { SnowToggle } from '@/components/effects/snow-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
 import { SidebarNav } from '@/components/layout/sidebar-nav';
 import { BrandMark } from '@/components/layout/brand-mark';
@@ -55,7 +56,7 @@ export function AppTopbar({ role }: { role: Role }) {
   const isAdmin = role === 'admin' || role === 'superadmin';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card/90 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           render={
@@ -73,7 +74,7 @@ export function AppTopbar({ role }: { role: Role }) {
         </SheetContent>
       </Sheet>
 
-      <BrandMark className="lg:hidden" href={ROLE_HOME[role]} label="Edu Platform" />
+      <BrandMark className="shrink-0 lg:hidden" href={ROLE_HOME[role]} label="Edu Platform" />
 
       <div className="hidden min-w-0 flex-1 items-center gap-2.5 lg:flex">
         {activeItem && (
@@ -89,6 +90,7 @@ export function AppTopbar({ role }: { role: Role }) {
 
       {role === 'student' && <StudentStatus />}
 
+      <SnowToggle />
       <Button
         variant="ghost"
         size="icon-lg"

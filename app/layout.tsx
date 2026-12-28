@@ -12,6 +12,7 @@ import { TelegramWebAppGate } from '@/components/auth/telegram-webapp-gate';
 import { TgWebBackButton } from '@/components/tg/tg-web-back-button';
 import { SITE_URL } from '@/lib/config';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
+import { Snowfall } from '@/components/effects/snowfall';
 
 const onest = Onest({
   variable: '--font-onest',
@@ -72,6 +73,7 @@ export default function RootLayout({
                 <TelegramWebAppGate />
                 <TgWebBackButton />
                 <PageViewTracker />
+                <Snowfall />
                 <Toaster position="top-center" richColors closeButton />
               </TooltipProvider>
             </AuthProvider>

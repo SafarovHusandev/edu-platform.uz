@@ -193,6 +193,8 @@ export interface Quiz {
   // Eski testlarda bo'lmaydi — "students" deb hisoblanadi
   audience?: QuizAudience
   // GET /quizzes/:id/answers'da to'liq, ro'yxatda faqat ID; test ishlovchiga berilmaydi
+  // true — barcha o'qituvchilarga (targetTeachers bo'sh)
+  allTeachers?: boolean
   targetTeachers?: (string | Pick<User, "_id" | "name" | "phone">)[]
   isActive?: boolean
   // Ko'chirishga qarshi nazorat — eski testlarda bo'lmasligi mumkin (standart: yoqilgan, 3)

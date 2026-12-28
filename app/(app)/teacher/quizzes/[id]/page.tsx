@@ -158,6 +158,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
   const [limitAvailability, setLimitAvailability] = useState(false);
   const [targetGrades, setTargetGrades] = useState<TargetGradeEntry[]>([]);
   const [targetTeachers, setTargetTeachers] = useState<TargetTeacher[]>([]);
+  const [allTeachers, setAllTeachers] = useState(false);
   const [targetGradesError, setTargetGradesError] = useState<string | null>(null);
   const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({
     enabled: true,
@@ -232,6 +233,7 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
       }))
     );
     setTargetTeachers(quizTeachers);
+    setAllTeachers(!!quiz!.allTeachers);
     setTargetGradesError(null);
     setAntiCheat(getAntiCheat(quiz!));
     setPerAttempt(quiz!.questionsPerAttempt ?? null);
@@ -240,7 +242,10 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
 
   function handleSettingsSubmit() {
     if (!settingsForm.title.trim()) return;
-    if ((forTeachers ? targetTeachers : targetGrades).length === 0) {
+    if (
+      !(forTeachers && allTeachers) &&
+      (forTeachers ? targetTeachers : targetGrades).length === 0
+    ) {
       setTargetGradesError(`Kamida bitta ${forTeachers ? "o'qituvchi" : 'sinf'} qo'shing`);
       return;
     }
@@ -267,7 +272,10 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
         timeLimit: settingsForm.timeLimit,
         questionsPerAttempt: perAttempt,
         ...(forTeachers
-          ? { targetTeachers: targetTeachers.map((t) => t._id) }
+          ? {
+              allTeachers,
+              ...(allTeachers ? {} : { targetTeachers: targetTeachers.map((t) => t._id) }),
+            }
           : {
               targetGrades: targetGrades.map((entry) => ({
                 number: Number(entry.number),
@@ -523,16 +531,18 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">2. {forTeachers ? "O'qituvchilar" : 'Sinflar'}</h2>
           <Button variant="outline" size="sm" onClick={openSettings}>
-            <Plus className="size-3.5" /> {forTeachers ? "O'qituvchi qo'shish" : "Sinf qo'shish"}
+            {forTeachers ? <Pencil className="size-3.5" /> : <Plus className="size-3.5" />} {forTeachers ? "O'zgartirish" : "Sinf qo'shish"}
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
           {forTeachers
-            ? "Test faqat shu o'qituvchilarga ko'rinadi. Faollashtirilganda ularga xabar boradi."
+            ? "Test faqat shu yerdagi o'qituvchilarga ko'rinadi. Faollashtirilganda ularga xabar boradi."
             : "Bo'sh maydonlar umumiy sozlamani oladi. Test faqat tanlangan sinflarga ko'rinadi."}
         </p>
         {forTeachers ? (
-          quizTeachers.length === 0 ? (
+          quiz.allTeachers ? (
+            <p className="font-semibold">Barcha o&apos;qituvchilar</p>
+          ) : quizTeachers.length === 0 ? (
             <p className="text-sm font-semibold text-destructive">
               Hali o&apos;qituvchi tanlanmagan
             </p>
@@ -681,7 +691,12 @@ export default function TeacherQuizDetailPage({ params, searchParams }: PageProp
               </label>
               <div className="rounded-lg border border-input p-3">
                 {forTeachers ? (
-                  <TargetTeachersEditor value={targetTeachers} onChange={setTargetTeachers} />
+                  <TargetTeachersEditor
+                    value={targetTeachers}
+                    onChange={setTargetTeachers}
+                    all={allTeachers}
+                    onAllChange={setAllTeachers}
+                  />
                 ) : (
                   <TargetGradesEditor
                     value={targetGrades}

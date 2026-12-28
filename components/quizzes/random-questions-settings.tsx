@@ -63,7 +63,7 @@ export function RandomQuestionsSettings({
         <Label htmlFor={enabledId} className="cursor-pointer flex-col items-start gap-0.5">
           <span className="text-[16px] font-semibold">Har {taker}ga tasodifiy savollar</span>
           <span className="text-sm font-normal text-muted-foreground">
-            Har bir {taker}ga savollarning bir qismi tasodifiy tanlanib beriladi — yonidagi
+            Har bir {taker}ga savollarning bir qismi tasodifiy tanlanib beriladi — yonidagi{' '}
             {taker}da boshqa savollar bo&apos;ladi va ko&apos;chirib bo&apos;lmaydi.
           </span>
         </Label>

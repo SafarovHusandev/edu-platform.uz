@@ -191,6 +191,8 @@ export interface QuizPayload {
   audience?: QuizAudience;
   // audience 'teachers' bo'lsa — o'qituvchilar ID'lari
   targetTeachers?: string[];
+  // Barcha o'qituvchilarga — targetTeachers kerak emas
+  allTeachers?: boolean;
   isActive?: boolean;
   antiCheat?: QuizAntiCheat;
   // Har bir o'quvchiga tasodifiy tushadigan savollar soni; null — hammasi

@@ -11,7 +11,8 @@ export function isTeacherQuiz(quiz: Pick<Quiz, 'audience'>) {
 }
 
 // Ro'yxatlarda test kimlarga berilganini ko'rsatish uchun
-export function teachersCountLabel(quiz: Pick<Quiz, 'targetTeachers'>) {
+export function teachersCountLabel(quiz: Pick<Quiz, 'targetTeachers' | 'allTeachers'>) {
+  if (quiz.allTeachers) return "Barcha o'qituvchilar";
   return `${quiz.targetTeachers?.length ?? 0} ta o'qituvchi`;
 }
 

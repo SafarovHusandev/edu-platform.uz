@@ -9,7 +9,7 @@ export const TARGET_TYPE_LABELS: Record<QuizTargetType, string> = {
   lesson: 'Dars',
 };
 
-export function quizGradesLabel(quiz: Pick<Quiz, 'targetGrades' | 'audience' | 'targetTeachers'>) {
+export function quizGradesLabel(quiz: Pick<Quiz, 'targetGrades' | 'audience' | 'targetTeachers' | 'allTeachers'>) {
   if (isTeacherQuiz(quiz)) return teachersCountLabel(quiz);
   const grades = quiz.targetGrades ?? [];
   if (grades.length === 0) return 'Sinf tanlanmagan';

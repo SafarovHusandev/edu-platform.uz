@@ -139,6 +139,7 @@ export default function NewQuizPage() {
   const [targetGrades, setTargetGrades] = useState<TargetGradeEntry[]>([]);
   const [audience, setAudience] = useState<QuizAudience>('students');
   const [targetTeachers, setTargetTeachers] = useState<TargetTeacher[]>([]);
+  const [allTeachers, setAllTeachers] = useState(false);
   // Sinf yoki o'qituvchi tanlanmaganda
   const [targetError, setTargetError] = useState<string | null>(null);
   const [antiCheat, setAntiCheat] = useState<QuizAntiCheat>({ ...DEFAULT_ANTI_CHEAT });
@@ -147,13 +148,17 @@ export default function NewQuizPage() {
   const gradesRef = useRef<HTMLElement>(null);
 
   useUnsavedChangesWarning(
-    (form.formState.isDirty || targetGrades.length > 0 || targetTeachers.length > 0) &&
+    (form.formState.isDirty ||
+      targetGrades.length > 0 ||
+      targetTeachers.length > 0 ||
+      allTeachers) &&
       !createQuiz.isSuccess
   );
 
   // Sinf/o'qituvchi forma sxemasidan tashqarida — boshqa maydonlardagi xatolar bilan birga ko'rsatiladi
   function checkTargets() {
-    const ok = (forTeachers ? targetTeachers : targetGrades).length > 0;
+    const ok =
+      (forTeachers && allTeachers) || (forTeachers ? targetTeachers : targetGrades).length > 0;
     setTargetError(ok ? null : `Kamida bitta ${forTeachers ? "o'qituvchi" : 'sinf'} tanlang`);
     return ok;
   }
@@ -212,7 +217,12 @@ export default function NewQuizPage() {
         maxAttempts: values.maxAttempts,
         timeLimit: values.timeLimit,
         ...(forTeachers
-          ? { audience, targetTeachers: targetTeachers.map((t) => t._id) }
+          ? {
+              audience,
+              ...(allTeachers
+                ? { allTeachers }
+                : { targetTeachers: targetTeachers.map((t) => t._id) }),
+            }
           : {
               targetGrades: targetGrades.map((entry) => ({
                 number: Number(entry.number),
@@ -592,13 +602,18 @@ export default function NewQuizPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {forTeachers
-                    ? "Test faqat siz tanlagan o'qituvchilarga ko'rinadi."
+                    ? "Hammasini yoki kerakli o'qituvchilarni tanlang."
                     : 'Sinf raqamini, keyin guruhini bosing.'}
                 </p>
                 <div>
                   {forTeachers ? (
                     <TargetTeachersEditor
                       value={targetTeachers}
+                      all={allTeachers}
+                      onAllChange={(next) => {
+                        setAllTeachers(next);
+                        setTargetError(null);
+                      }}
                       onChange={(next) => {
                         setTargetTeachers(next);
                         if (next.length > 0) setTargetError(null);
@@ -684,18 +699,18 @@ export default function NewQuizPage() {
                 <h2 className="font-bold">5. Nazorat</h2>
                 <AntiCheatSettings value={antiCheat} onChange={setAntiCheat} />
               </section>
+
+              <Button
+                type="submit"
+                size="lg"
+                className="h-12 w-full text-base sm:w-auto sm:self-end"
+                disabled={createQuiz.isPending}
+              >
+                {createQuiz.isPending && <Loader2 className="size-4 animate-spin" />}
+                Saqlash va savollarga o&apos;tish
+              </Button>
             </div>
           </div>
-
-          <Button
-            type="submit"
-            size="lg"
-            className="h-12 w-full text-base sm:w-auto sm:self-end"
-            disabled={createQuiz.isPending}
-          >
-            {createQuiz.isPending && <Loader2 className="size-4 animate-spin" />}
-            Saqlash va savollarga o&apos;tish
-          </Button>
         </form>
       </Form>
     </div>

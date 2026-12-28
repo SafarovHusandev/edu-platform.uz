@@ -2,7 +2,23 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, CalendarClock, Eye, EyeOff, ListChecks, Pencil, Plus, Tags, Upload } from 'lucide-react';
+import {
+  BarChart3,
+  CalendarClock,
+  CalendarDays,
+  Eye,
+  EyeOff,
+  ListChecks,
+  Pencil,
+  Plus,
+  Repeat,
+  Settings2,
+  Tags,
+  Timer,
+  Upload,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { SectionCard, StatusPill } from '@/components/dashboard/dashboard-ui';
 import { ConfirmDelete } from '@/components/psych-tests/confirm-delete';
 import { ImportPsychQuestionsDialog } from '@/components/psych-tests/import-questions-dialog';
@@ -41,6 +57,32 @@ function OptionCell({ option }: { option: PsychOption }) {
     </td>
   );
 }
+
+function Fact({
+  icon: Icon,
+  label,
+  className,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn('relative min-h-11 min-w-0 pl-14', className)}>
+      <dt className="text-muted-foreground">
+        <span className="absolute top-0 left-0 flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <Icon className="size-5" aria-hidden />
+        </span>
+        {label}
+      </dt>
+      {children}
+    </div>
+  );
+}
+
+const factValue = 'mt-0.5 text-[15px] font-semibold wrap-anywhere';
 
 export function ManagePsychTest({ id }: { id: string }) {
   const { base, canEdit } = usePsychBase();
@@ -138,37 +180,36 @@ export function ManagePsychTest({ id }: { id: string }) {
           )
         }
       >
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted-foreground">Kimlarga</dt>
-            <dd className="mt-0.5 font-semibold">{psychGradesLabel(test.targetGrades)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Vaqti (Toshkent)</dt>
-            <dd className="mt-0.5 font-semibold">{psychWindowLabel(test) ?? 'Cheklanmagan'}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Urinishlar soni</dt>
-            <dd className="mt-0.5 font-semibold">
+        <dl className="grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Fact icon={Users} label="Kimlarga">
+            <dd className={factValue}>{psychGradesLabel(test.targetGrades)}</dd>
+          </Fact>
+          <Fact icon={CalendarDays} label="Vaqti (Toshkent)">
+            <dd className={factValue}>{psychWindowLabel(test) ?? 'Cheklanmagan'}</dd>
+          </Fact>
+          <Fact icon={Repeat} label="Urinishlar soni">
+            <dd className={factValue}>
               {test.maxAttempts ? `${test.maxAttempts} ta` : 'Cheklanmagan'}
             </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Ishlash vaqti</dt>
-            <dd className="mt-0.5 font-semibold">
+          </Fact>
+          <Fact icon={Timer} label="Ishlash vaqti">
+            <dd className={factValue}>
               {test.timeLimit ? `${test.timeLimit} daqiqa` : 'Cheklanmagan'}
             </dd>
-          </div>
+          </Fact>
           {ownSettings.length > 0 && (
-            <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">Alohida sozlamasi bor sinflar</dt>
+            <Fact
+              icon={Settings2}
+              label="Alohida sozlamasi bor sinflar"
+              className="sm:col-span-2 lg:col-span-4"
+            >
               {ownSettings.map((grade) => (
-                <dd key={psychGradeLabel(grade)} className="mt-0.5 font-semibold">
+                <dd key={psychGradeLabel(grade)} className={factValue}>
                   {psychGradeLabel(grade)}:{' '}
                   {[psychWindowLabel(grade), ...psychLimitLabels(grade)].filter(Boolean).join(' · ')}
                 </dd>
               ))}
-            </div>
+            </Fact>
           )}
         </dl>
       </SectionCard>

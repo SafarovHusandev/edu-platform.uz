@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { BarChart3 } from 'lucide-react';
-import { SectionCard, StatGrid, StatTile } from '@/components/dashboard/dashboard-ui';
+import { BarChart3, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { SectionCard } from '@/components/dashboard/dashboard-ui';
 import { StudentResults } from '@/components/psych-tests/student-results';
 import { TypeBarChart } from '@/components/psych-tests/type-bar-chart';
 import { usePsychBase } from '@/components/psych-tests/use-psych-base';
@@ -42,7 +42,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v ?? 'all')} items={items}>
-      <SelectTrigger aria-label={label} className="h-11 w-44">
+      <SelectTrigger aria-label={label} className="h-11 w-40 sm:w-44">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -53,6 +53,31 @@ function FilterSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+function Summary({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-4 rounded-[18px] border border-border bg-card px-5 py-4">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+        <Icon className="size-6" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-xl font-bold wrap-anywhere tabular-nums">{value}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+    </div>
   );
 }
 
@@ -79,11 +104,18 @@ export function PsychTestStats({ id }: { id: string }) {
         title="Statistika"
         description={data.test.title}
         backHref={`${base}/${id}`}
+        actions={
+          <>
+            <FilterSelect label="Sinf" value={grade} onChange={setGrade} items={GRADE_ITEMS} />
+            <FilterSelect
+              label="Sinf harfi"
+              value={letter}
+              onChange={setLetter}
+              items={LETTER_ITEMS}
+            />
+          </>
+        }
       />
-      <div className="flex flex-wrap gap-2">
-        <FilterSelect label="Sinf" value={grade} onChange={setGrade} items={GRADE_ITEMS} />
-        <FilterSelect label="Sinf harfi" value={letter} onChange={setLetter} items={LETTER_ITEMS} />
-      </div>
 
       {data.participants === 0 ? (
         <EmptyState
@@ -93,22 +125,28 @@ export function PsychTestStats({ id }: { id: string }) {
         />
       ) : (
         <>
-          <StatGrid>
-            <StatTile
+          <div className="grid gap-3.5 md:grid-cols-2">
+            <Summary
+              icon={Users}
               label="Topshirgan o'quvchilar"
-              value={formatNumber(data.participants)}
+              value={`${formatNumber(data.participants)} ta`}
               hint="Har birining oxirgi natijasi olinadi"
             />
-            <StatTile
+            <Summary
+              icon={Trophy}
               label="Eng ko'p uchragan yetakchi tip"
-              value={leaders.map((t) => t.code).join(', ')}
-              hint={leaders.map((t) => t.name).join(', ')}
+              value={
+                leaders.length > 2
+                  ? `${leaders.length} ta tip teng`
+                  : leaders.map((t) => t.name).join(', ')
+              }
+              hint={`${leaders.length > 1 ? 'Har biri ' : ''}${formatNumber(maxTop)} ta o'quvchida`}
             />
-          </StatGrid>
-          <div className="grid gap-5 lg:grid-cols-2">
+          </div>
+          <div className="grid gap-3.5 lg:grid-cols-2">
             <SectionCard title="Yetakchi tip bo'yicha o'quvchilar">
               <TypeBarChart
-                unit="ta o'quvchi"
+                unit="ta"
                 rows={data.types.map((t) => ({ code: t.code, name: t.name, value: t.topCount }))}
               />
             </SectionCard>
@@ -121,7 +159,12 @@ export function PsychTestStats({ id }: { id: string }) {
           </div>
           {data.canViewResults && (
             // key: filtr o'zgarsa birinchi sahifadan
-            <StudentResults key={`${grade}-${letter}`} testId={id} filters={filters} />
+            <StudentResults
+              key={`${grade}-${letter}`}
+              testId={id}
+              testTitle={data.test.title}
+              filters={filters}
+            />
           )}
         </>
       )}

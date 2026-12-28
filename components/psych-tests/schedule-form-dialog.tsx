@@ -81,14 +81,14 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
         </DialogHeader>
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-2">
-            <h3 className="font-bold">Qaysi sinflarga</h3>
+            <h3 className="text-base font-bold">Qaysi sinflarga</h3>
             <TargetGradesEditor hideQuizHints value={grades} onChange={setGrades} />
           </div>
           <div className="flex flex-col gap-4">
-            <h3 className="font-bold">Umumiy sozlamalar</h3>
+            <h3 className="text-base font-bold">Umumiy sozlamalar</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="psych-from">Ochilish vaqti</Label>
+                <Label htmlFor="psych-from" className="text-[15px]">Ochilish vaqti</Label>
                 <Input
                   id="psych-from"
                   type="datetime-local"
@@ -98,7 +98,7 @@ export function PsychScheduleDialog({ test, onClose }: { test: PsychTest; onClos
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="psych-until">Tugash vaqti (deadline)</Label>
+                <Label htmlFor="psych-until" className="text-[15px]">Tugash vaqti (deadline)</Label>
                 <Input
                   id="psych-until"
                   type="datetime-local"

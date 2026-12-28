@@ -26,7 +26,7 @@ export function LimitPicker({
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
-      <span id={labelId} className="text-sm font-medium">
+      <span id={labelId} className="text-[15px] font-medium">
         {label}
       </span>
       <div className="flex flex-wrap gap-2">

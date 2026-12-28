@@ -30,16 +30,27 @@ const answeredLabel = ({ answeredCount, questionCount }: PsychStudentResult) =>
 const isPartial = ({ answeredCount, questionCount }: PsychStudentResult) =>
   !!questionCount && (answeredCount ?? 0) < questionCount;
 
-function exportResults(results: PsychStudentResult[]) {
+// Excel sanani mintaqasiz saqlaydi: jadvaldagi kun UTC sifatida beriladi
+function excelDay(value: string) {
+  const date = new Date(value);
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
+const byGradeThenName = (a: PsychStudentResult, b: PsychStudentResult) =>
+  a.grade.number - b.grade.number ||
+  (a.grade.letter ?? '').localeCompare(b.grade.letter ?? '') ||
+  studentName(a).localeCompare(studentName(b));
+
+function exportResults(results: PsychStudentResult[], testTitle: string) {
   // Tiplar testda keyin o'zgargan bo'lishi mumkin: ustunlar natijalarning o'zidan yig'iladi
   const typeNames = new Map(
     results.flatMap((result) => result.ranked.map((type) => [type.code, type.name] as const))
   );
   return exportRowsToExcel(
-    results.map((result) => ({
+    [...results].sort(byGradeThenName).map((result) => ({
       name: studentName(result),
       grade: psychGradeLabel(result.grade),
-      date: formatDate(result.createdAt),
+      date: excelDay(result.createdAt),
       top: result.ranked[0]?.name ?? '',
       answered: answeredLabel(result) ?? '',
       ...Object.fromEntries(result.ranked.map((type) => [`type_${type.code}`, type.score])),
@@ -52,11 +63,20 @@ function exportResults(results: PsychStudentResult[]) {
       { key: 'answered', label: 'Javob berilgan savollar' },
       ...[...typeNames].map(([code, name]) => ({ key: `type_${code}`, label: name })),
     ],
-    'psixologik-test-natijalari'
+    'psixologik-test-natijalari',
+    testTitle
   );
 }
 
-export function StudentResults({ testId, filters }: { testId: string; filters: PsychStatsFilters }) {
+export function StudentResults({
+  testId,
+  testTitle,
+  filters,
+}: {
+  testId: string;
+  testTitle: string;
+  filters: PsychStatsFilters;
+}) {
   const { base } = usePsychBase();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -72,7 +92,7 @@ export function StudentResults({ testId, filters }: { testId: string; filters: P
   async function handleExport() {
     setExporting(true);
     try {
-      await exportResults(await fetchAllPsychResults(testId, query));
+      await exportResults(await fetchAllPsychResults(testId, query), testTitle);
     } catch {
       toast.error("Excel faylni yuklab bo'lmadi");
     } finally {

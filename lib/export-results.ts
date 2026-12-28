@@ -1,9 +1,12 @@
+import type { Worksheet } from "exceljs"
+
 export interface ExportColumn {
   key: string
   label: string
 }
 
-export type ExportRow = Record<string, string | number>
+// Date faqat Excel uchun: filtrda yil/oy bo'yicha guruhlanadi (UTC yarim tuni bo'lsin)
+export type ExportRow = Record<string, string | number | Date>
 
 export function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -16,10 +19,68 @@ export function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url)
 }
 
+// Sarlavha eng uzun so'zi bo'yicha (so'z o'rtasidan bo'linmasin), +4 — filtr tugmasiga joy
+function printColumnWidth(rows: ExportRow[], { key, label }: ExportColumn) {
+  const word = Math.max(...label.split(" ").map((part) => part.length)) + 4
+  const values = rows.map((row) => {
+    const value = row[key] ?? ""
+    return value instanceof Date ? 10 : String(value).length
+  })
+  return Math.min(Math.max(word, ...values.map((length) => length + 2)), 40)
+}
+
+// Filtr tugmalari, qotirilgan sarlavha va A4 (yotiq) chop etish sozlamalari
+function makePrintable(sheet: Worksheet, rows: ExportRow[], columns: ExportColumn[], title: string) {
+  const widths = columns.map((column) => printColumnWidth(rows, column))
+  widths.forEach((width, i) => (sheet.getColumn(i + 1).width = width))
+
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: rows.length + 1, column: columns.length },
+  }
+  sheet.views = [{ state: "frozen", xSplit: 1, ySplit: 1 }]
+
+  const border = { style: "thin", color: { argb: "FFBFC5CF" } } as const
+  // Sarlavhada filtr tugmasi ham joy oladi
+  const textLines = (text: string, width: number, isHeader: boolean) =>
+    Math.ceil(isHeader ? (text.length + 3) / (width - 2) : text.length / width)
+  sheet.eachRow((row, rowNumber) => {
+    const lines = columns.map(({ key, label }, i) => {
+      const value = rowNumber === 1 ? label : rows[rowNumber - 2][key]
+      const cell = row.getCell(i + 1)
+      cell.border = { top: border, bottom: border, left: border, right: border }
+      cell.alignment = {
+        vertical: "middle",
+        horizontal: typeof value === "string" ? "left" : "center",
+        wrapText: true,
+      }
+      if (value instanceof Date) cell.numFmt = "dd.mm.yyyy"
+      return typeof value === "string" ? textLines(value, widths[i], rowNumber === 1) : 1
+    })
+    row.height = Math.max(...lines) * 15 + 5
+  })
+
+  sheet.pageSetup = {
+    paperSize: 9, // A4
+    orientation: "landscape",
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0, // qatorlar nechta varaqqa sig'sa
+    horizontalCentered: true,
+    printTitlesRow: "1:1",
+    margins: { left: 0.4, right: 0.4, top: 0.75, bottom: 0.6, header: 0.3, footer: 0.3 },
+  }
+  // Kolontitulda "&" — buyruq belgisi, 255 belgidan uzunini Excel ochmaydi
+  sheet.headerFooter.oddHeader = `&L&B ${title.slice(0, 100).replace(/&/g, "&&")}`
+  sheet.headerFooter.oddFooter = "&L&D&RSahifa &P / &N"
+}
+
 export async function exportRowsToExcel(
   rows: ExportRow[],
   columns: ExportColumn[],
-  filename: string
+  filename: string,
+  // Berilsa, fayl filtrlash va chop etishga tayyorlanadi; nom har varaq tepasida chiqadi
+  printTitle?: string
 ) {
   const ExcelJS = (await import("exceljs")).default
   const workbook = new ExcelJS.Workbook()
@@ -38,6 +99,7 @@ export async function exportRowsToExcel(
   }
 
   for (const row of rows) sheet.addRow(row)
+  if (printTitle) makePrintable(sheet, rows, columns, printTitle)
 
   const buffer = await workbook.xlsx.writeBuffer()
   triggerDownload(

@@ -42,17 +42,45 @@ export const BOARD_SHARE_KINDS: Record<
   },
 };
 
-// Kartochkadagi "Ulashish" tugmasi — o'z oynasi bilan
-export function ShareBoardItemButton({
-  kind,
-  item,
-}: {
+type ShareBoardItemProps = {
   kind: BoardShareKind;
   item: { _id: string; title: string };
-}) {
-  const [open, setOpen] = useState(false);
+};
+
+// Ulashish oynasi — ochilishini chaqiruvchi boshqaradi (masalan, menyu ichidan)
+export function ShareBoardItemDialog({
+  kind,
+  item,
+  open,
+  onOpenChange,
+}: ShareBoardItemProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const share = useShareBoardItem();
   const label = BOARD_SHARE_KINDS[kind].label.toLowerCase();
+  return (
+    <ShareToTeacherDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="O'qituvchiga ulashish"
+      description={
+        <>
+          &quot;{item.title}&quot; ({label}) nusxasi o&apos;qituvchiga yuboriladi. U qabul qilsa,
+          o&apos;zining ro&apos;yxatida paydo bo&apos;ladi — sizning materialingiz o&apos;zgarmaydi.
+        </>
+      }
+      pending={share.isPending}
+      onShare={(teacher) =>
+        share.mutate(
+          { kind, itemId: item._id, toTeacherPhone: teacher.phone },
+          { onSuccess: () => onOpenChange(false) }
+        )
+      }
+    />
+  );
+}
+
+// Kartochkadagi "Ulashish" tugmasi — o'z oynasi bilan
+export function ShareBoardItemButton({ kind, item }: ShareBoardItemProps) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button
@@ -64,24 +92,7 @@ export function ShareBoardItemButton({
       >
         <Share2 className="size-4" />
       </Button>
-      <ShareToTeacherDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="O'qituvchiga ulashish"
-        description={
-          <>
-            &quot;{item.title}&quot; ({label}) nusxasi o&apos;qituvchiga yuboriladi. U qabul qilsa,
-            o&apos;zining ro&apos;yxatida paydo bo&apos;ladi — sizning materialingiz o&apos;zgarmaydi.
-          </>
-        }
-        pending={share.isPending}
-        onShare={(teacher) =>
-          share.mutate(
-            { kind, itemId: item._id, toTeacherPhone: teacher.phone },
-            { onSuccess: () => setOpen(false) }
-          )
-        }
-      />
+      <ShareBoardItemDialog kind={kind} item={item} open={open} onOpenChange={setOpen} />
     </>
   );
 }

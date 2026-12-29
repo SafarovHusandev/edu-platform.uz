@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Copy, Dumbbell, Pencil, Play, Plus, Presentation, Search, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, Copy, Crown, Download, Dumbbell, Ellipsis, Loader2, Pencil, Play, Plus, Presentation, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -22,15 +22,29 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { LessonBackdrop } from '@/components/board-lesson/slide-view';
-import { useBoardLessons, useDeleteBoardLesson, useDuplicateBoardLesson } from '@/hooks/use-board-lessons';
-import { ShareBoardItemButton } from '@/components/super-teacher/board-shares';
+import {
+  useBoardLessons,
+  useDeleteBoardLesson,
+  useDownloadBoardLesson,
+  useDuplicateBoardLesson,
+} from '@/hooks/use-board-lessons';
+import { useToolUsage } from '@/hooks/use-tool-usage';
+import { ShareBoardItemDialog } from '@/components/super-teacher/board-shares';
 import { useAuthStore } from '@/store/auth-store';
 import { lessonTheme } from '@/lib/board-lesson';
 import { toServerUrl } from '@/lib/live-quiz';
 import { formatDate } from '@/lib/format';
+import { notifyPremiumRequired } from '@/lib/notify-premium';
+import { isPremiumActive } from '@/lib/premium';
 import type { BoardLessonSummary } from '@/types/board-lesson';
 
 const PAGE_SIZE = 12;
@@ -40,12 +54,19 @@ function LessonCard({
   onDelete,
   onDuplicate,
   duplicating,
+  canDownload,
 }: {
   lesson: BoardLessonSummary;
   onDelete: (lesson: BoardLessonSummary) => void;
   onDuplicate: (lesson: BoardLessonSummary) => void;
   duplicating: boolean;
+  // Yuklab olish — faqat Premium (va admin): aks holda oylik doska limiti chetlab o'tilardi
+  canDownload: boolean;
 }) {
+  const download = useDownloadBoardLesson();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const isBlank = !lesson.slideCount && !lesson.exerciseCount;
   const theme = lessonTheme(lesson.theme);
   const cover = toServerUrl(lesson.coverImage);
   const meta = [lesson.subject, lesson.grade ? `${lesson.grade}-sinf` : null].filter(Boolean).join(' · ');
@@ -69,72 +90,103 @@ function LessonCard({
         <span className="line-clamp-2 font-heading text-xl font-bold leading-tight">{lesson.title}</span>
       </LessonBackdrop>
       <div className="flex flex-1 flex-col gap-3 p-4">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Presentation className="size-3.5" /> {lesson.slideCount} slayd
-          </span>
-          <span className="flex items-center gap-1">
-            <Dumbbell className="size-3.5" /> {lesson.exerciseCount} mashq
-          </span>
-          <span>{formatDate(lesson.updatedAt)}</span>
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Presentation className="size-3.5" /> {lesson.slideCount} slayd
+            </span>
+            <span className="flex items-center gap-1">
+              <Dumbbell className="size-3.5" /> {lesson.exerciseCount} mashq
+            </span>
+            <span>{formatDate(lesson.updatedAt)}</span>
+          </p>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" className="-my-2 -mr-2" aria-label="Boshqa amallar" title="Boshqa amallar" />}
+              disabled={duplicating}
+            >
+              {duplicating ? <Loader2 className="size-5 animate-spin" /> : <Ellipsis className="size-5" />}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl p-1.5">
+              <DropdownMenuItem className="gap-2.5 rounded-lg px-2.5 py-2.5" onClick={() => onDuplicate(lesson)}>
+                <Copy /> Nusxalash
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2.5 rounded-lg px-2.5 py-2.5" onClick={() => setShareOpen(true)}>
+                <Share2 /> O&apos;qituvchiga ulashish
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                className="gap-2.5 rounded-lg px-2.5 py-2.5"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 /> O&apos;chirish
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <Button
           size="lg"
           className="mt-auto h-12 w-full text-base"
-          disabled={!lesson.slideCount && !lesson.exerciseCount}
+          disabled={isBlank}
           render={<Link href={`/super-teacher/board/lesson/${lesson._id}`} />}
         >
           <Play className="size-5" /> Doskada boshlash
         </Button>
-        <div className="flex gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            render={<Link href={`/super-teacher/lessons/${lesson._id}/edit`} />}
-          >
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
+          <Button variant="outline" className="px-2" render={<Link href={`/super-teacher/lessons/${lesson._id}/edit`} />}>
             <Pencil /> Tahrirlash
           </Button>
           <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Nusxalash"
-            title="Nusxalash"
-            disabled={duplicating}
-            onClick={() => onDuplicate(lesson)}
+            variant="outline"
+            className="px-2"
+            aria-label="PowerPoint yuklab olish"
+            title="PowerPoint yuklab olish"
+            disabled={download.isPending || isBlank}
+            onClick={() =>
+              canDownload
+                ? download.mutate(lesson._id)
+                : notifyPremiumRequired("Darsni PowerPoint'da yuklab olish Premium tarifda ochiladi")
+            }
           >
-            <Copy className="size-4" />
+            {download.isPending ? (
+              <Loader2 className="animate-spin" />
+            ) : canDownload ? (
+              <Download />
+            ) : (
+              <Crown className="text-gold-foreground" aria-label="Premium" />
+            )}
+            PowerPoint
           </Button>
-          <ShareBoardItemButton kind="board-lesson" item={lesson} />
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="O'chirish" />}>
-              <Trash2 className="size-4" />
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Darsni o&apos;chirasizmi?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  &quot;{lesson.title}&quot; o&apos;chiriladi. Bu amalni bekor qilib bo&apos;lmaydi.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => onDelete(lesson)}>
-                  O&apos;chirish
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
         </div>
       </div>
+      <ShareBoardItemDialog kind="board-lesson" item={lesson} open={shareOpen} onOpenChange={setShareOpen} />
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Darsni o&apos;chirasizmi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &quot;{lesson.title}&quot; o&apos;chiriladi. Bu amalni bekor qilib bo&apos;lmaydi.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => onDelete(lesson)}>
+              O&apos;chirish
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
 export default function BoardLessonListPage() {
   const router = useRouter();
-  const role = useAuthStore((s) => s.user?.role);
-  const isAdmin = role === 'admin' || role === 'superadmin';
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  const { data: usage } = useToolUsage();
+  const canDownload = usage?.unlimited ?? (isAdmin || (!!user && isPremiumActive(user)));
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
@@ -240,6 +292,7 @@ export default function BoardLessonListPage() {
                       onSuccess: (copy) => router.push(`/super-teacher/lessons/${copy._id}/edit`),
                     })
                   }
+                  canDownload={canDownload}
                   duplicating={duplicateLesson.isPending && duplicateLesson.variables === lesson._id}
                 />
               ))}

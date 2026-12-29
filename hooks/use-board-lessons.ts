@@ -115,6 +115,24 @@ export function useDuplicateBoardLesson() {
   });
 }
 
+// PowerPoint faylga yuklab olish. Fayl brauzerda yig'iladi (lib/lesson-pptx.ts)
+export function useDownloadBoardLesson() {
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const [{ lesson }, { downloadLessonPptx }] = await Promise.all([
+        api.get<{ lesson: BoardLesson }>(`/board-lessons/${id}`),
+        import('@/lib/lesson-pptx'),
+      ]);
+      return downloadLessonPptx(lesson);
+    },
+    onSuccess: (failedImages) => {
+      if (failedImages) toast.warning(`Fayl tayyor, lekin ${failedImages} ta rasm yuklanmadi`);
+      else toast.success('PowerPoint fayli yuklab olindi');
+    },
+    onError: (error) => toast.error(errorMessage(error, "Faylni tayyorlab bo'lmadi")),
+  });
+}
+
 // AI (Claude) dars qoralamasini tuzadi — natija muharrirga tushadi, BAZAGA SAQLANMAYDI,
 // shuning uchun query cache'ga ham yozilmaydi. Claude band bo'lsa server o'zi qayta
 // urinadi, shuning uchun javob 2 daqiqagacha kelishi mumkin.

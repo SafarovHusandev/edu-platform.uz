@@ -7,7 +7,7 @@ import { SUPER_TEACHER_ROLES } from '@/components/super-teacher/modules';
 
 // Super-ustoz asboblari: standart tarifdagi o'qituvchi har birini oyiga `limit` marta
 // ishlatadi (backend: GET /tool-usage). Premium va admin uchun unlimited: true.
-export type LimitedTool = 'live_quiz' | 'typing_race' | 'board_lesson';
+export type LimitedTool = 'live_quiz' | 'typing_race' | 'board_lesson' | 'ai_lesson';
 
 export interface ToolUsage {
   unlimited: boolean;

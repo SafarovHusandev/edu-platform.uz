@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, RotateCcw, Sparkles, Wand2 } from 'lucide-react';
+import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
+import { Crown, Loader2, RotateCcw, Sparkles, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +24,9 @@ import {
   useGenerateBoardLesson,
   type AiErrorInfo,
 } from '@/hooks/use-board-lessons';
+import { TOOL_USAGE_KEY, isPremiumRequired, useToolUsage } from '@/hooks/use-tool-usage';
+import { formatDate } from '@/lib/format';
+import { notifyPremiumRequired } from '@/lib/notify-premium';
 import { LESSON_LIMITS, LESSON_SUBJECTS } from '@/lib/board-lesson';
 import { cn } from '@/lib/utils';
 import type { BoardLessonDraft } from '@/types/board-lesson';
@@ -115,6 +120,11 @@ export function AiGenerateDialog({
   onGenerated: (draft: BoardLessonDraft, requested: AiRequestedCounts) => void;
 }) {
   const generate = useGenerateBoardLesson();
+  const queryClient = useQueryClient();
+  // Standart tarifda oylik bepul AI darslar (premium/admin — null)
+  const { data: usage } = useToolUsage();
+  const freeLeft = usage && !usage.unlimited ? (usage.tools.ai_lesson?.remaining ?? null) : null;
+  const limitReached = freeLeft === 0;
   const abortRef = useRef<AbortController | null>(null);
   const [topic, setTopic] = useState(() => withoutCopySuffix(initialTopic ?? ''));
   const [grade, setGrade] = useState<number | null>(
@@ -141,7 +151,7 @@ export function AiGenerateDialog({
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const topicTooShort = topic.trim().length < TOPIC_MIN;
-  const canSubmit = !topicTooShort && !!grade && !pending;
+  const canSubmit = !topicTooShort && !!grade && !pending && !limitReached;
   // "Yaratish" nega o'chiqligini ko'rsatish uchun
   const missing = [topicTooShort && 'mavzuni yozing', !grade && 'sinfni tanlang'].filter(Boolean).join(' va ');
 
@@ -184,12 +194,17 @@ export function AiGenerateDialog({
         onSuccess: (draft) => onGenerated(draft, requested),
         onError: (e) => {
           if (isAbortError(e)) return;
+          if (isPremiumRequired(e)) {
+            notifyPremiumRequired(e.message);
+            return;
+          }
           const info = aiErrorInfo(e);
           setError(info);
           toast.error(info.message);
         },
         onSettled: () => {
           if (abortRef.current === controller) abortRef.current = null;
+          queryClient.invalidateQueries({ queryKey: TOOL_USAGE_KEY });
         },
       }
     );
@@ -485,11 +500,21 @@ export function AiGenerateDialog({
         {!pending && (
           <DialogFooter className="items-center sm:justify-between md:-mx-6 md:-mb-6 md:px-6">
             <p className="text-sm text-muted-foreground">
-              {missing ? (
+              {limitReached && usage ? (
+                <>
+                  Bu oygi {usage.limit} ta bepul AI dars tugadi. {formatDate(usage.resetsAt)} kuni yangilanadi
+                </>
+              ) : missing ? (
                 <>Yaratish uchun {missing}</>
               ) : (
                 <>
                   {slideCount} slayd + {exerciseCount} mashq · ~1–2 daqiqa
+                  {freeLeft !== null && usage && (
+                    <span className="font-semibold text-foreground">
+                      {' '}
+                      · Bu oy {freeLeft}/{usage.limit} bepul
+                    </span>
+                  )}
                 </>
               )}
             </p>
@@ -497,9 +522,15 @@ export function AiGenerateDialog({
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Bekor qilish
               </Button>
-              <Button onClick={submit} disabled={!canSubmit} title="Ctrl+Enter">
-                <Sparkles className="size-4" /> Yaratish
-              </Button>
+              {limitReached ? (
+                <Button render={<Link href="/premium" />}>
+                  <Crown className="size-4" /> Premium olish
+                </Button>
+              ) : (
+                <Button onClick={submit} disabled={!canSubmit} title="Ctrl+Enter">
+                  <Sparkles className="size-4" /> Yaratish
+                </Button>
+              )}
             </div>
           </DialogFooter>
         )}

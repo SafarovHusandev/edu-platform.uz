@@ -82,6 +82,12 @@ const FEATURES: Record<PlanAudience, FeatureRow[]> = {
       differs: true,
     },
     {
+      icon: Sparkles,
+      standard: 'AI bilan dars tuzish — oyiga 3 ta',
+      premium: 'AI bilan dars tuzish — cheklovsiz',
+      differs: true,
+    },
+    {
       icon: ClipboardList,
       standard: 'Haftasiga 2 ta yangi testni faollashtirish',
       premium: 'Yangi testlarni cheklovsiz faollashtirish',

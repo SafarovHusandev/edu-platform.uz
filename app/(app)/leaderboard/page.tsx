@@ -557,7 +557,13 @@ function StudentRow({
 
 function StudentsRanking() {
   const user = useAuthStore((s) => s.user);
-  const { data, isLoading, isError, refetch } = useLeaderboard(1, STUDENT_WINDOW);
+  // 'all' yoki sinf raqami; harf faqat raqam tanlanganda
+  const [grade, setGrade] = useState('all');
+  const [letter, setLetter] = useState('all');
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useLeaderboard(1, STUDENT_WINDOW, {
+    grade: grade === 'all' ? undefined : Number(grade),
+    gradeLetter: letter === 'all' ? undefined : letter,
+  });
 
   if (isLoading) {
     return (
@@ -570,7 +576,11 @@ function StudentsRanking() {
   if (isError) return <ErrorState onRetry={() => refetch()} />;
 
   const items: RankedUser[] = data?.items ?? [];
-  if (items.length === 0) return <EmptyState icon={Trophy} title="Hali reyting mavjud emas" />;
+  const classes = data?.classes ?? [];
+  if (items.length === 0 && grade === 'all') return <EmptyState icon={Trophy} title="Hali reyting mavjud emas" />;
+
+  const gradeNumbers = [...new Set(classes.map((c) => c.number))];
+  const letters = classes.filter((c) => String(c.number) === grade);
 
   const rankOf = (entry: RankedUser, idx: number) => entry.rank ?? idx + 1;
   const hasPodium = items.length >= 3;
@@ -587,29 +597,59 @@ function StudentsRanking() {
 
   return (
     <div className="flex flex-col gap-5">
-      {hasPodium && <Podium entries={items.slice(0, 3)} />}
-      {showStanding && user && myRank && (
-        <MyStanding user={user} rank={myRank} diamonds={myDiamonds} above={above} />
-      )}
-      {rest.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1 pb-1">
-            <h2 className="font-heading text-base font-bold">Barcha ishtirokchilar</h2>
-            {data?.total ? (
-              <span className="text-sm text-muted-foreground">{formatNumber(data.total)} ta</span>
-            ) : null}
-          </div>
-          {rest.map((entry, idx) => (
-            <StudentRow
-              key={entry._id}
-              rank={String(rankOf(entry, idx + (hasPodium ? 3 : 0)))}
-              entry={entry}
-              isMe={entry._id === user?._id}
-              index={idx}
+      {gradeNumbers.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <FilterPills
+            className="sm:flex-wrap"
+            value={grade}
+            onChange={(value) => {
+              setGrade(value);
+              setLetter('all');
+            }}
+            options={[
+              { value: 'all', label: 'Barcha sinflar' },
+              ...gradeNumbers.map((n) => ({ value: String(n), label: `${n}-sinf` })),
+            ]}
+          />
+          {letters.length > 1 && (
+            <FilterPills
+              className="sm:flex-wrap"
+              value={letter}
+              onChange={setLetter}
+              options={[
+                { value: 'all', label: `Barcha ${grade}-sinflar` },
+                ...letters.map((c) => ({ value: c.letter, label: `${grade}-${c.letter}`, count: c.count })),
+              ]}
             />
-          ))}
-        </section>
+          )}
+        </div>
       )}
+      <div className={cn('flex flex-col gap-5 transition-opacity', isPlaceholderData && 'opacity-50')}>
+        {items.length === 0 && <EmptyState icon={Trophy} title="Bu sinfda hali o'quvchi yo'q" />}
+        {hasPodium && <Podium entries={items.slice(0, 3)} />}
+        {showStanding && user && myRank && (
+          <MyStanding user={user} rank={myRank} diamonds={myDiamonds} above={above} />
+        )}
+        {rest.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-1 pb-1">
+              <h2 className="font-heading text-base font-bold">Barcha ishtirokchilar</h2>
+              {data?.total ? (
+                <span className="text-sm text-muted-foreground">{formatNumber(data.total)} ta</span>
+              ) : null}
+            </div>
+            {rest.map((entry, idx) => (
+              <StudentRow
+                key={entry._id}
+                rank={String(rankOf(entry, idx + (hasPodium ? 3 : 0)))}
+                entry={entry}
+                isMe={entry._id === user?._id}
+                index={idx}
+              />
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

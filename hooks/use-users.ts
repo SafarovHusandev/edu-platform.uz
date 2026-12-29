@@ -16,12 +16,20 @@ function errorMessage(error: unknown, fallback: string) {
 export type LeaderboardResult = Paginated<User> & {
   // Login qilgan student uchun uning o'rni; boshqa rollarda null
   me?: { rank: number; diamonds: number } | null
+  // O'quvchisi bor sinflar (filtr tugmalari uchun)
+  classes?: { number: number; letter: string; count: number }[]
 }
 
-export function useLeaderboard(page = 1, limit = 10) {
+export function useLeaderboard(
+  page = 1,
+  limit = 10,
+  filters: { grade?: number; gradeLetter?: string } = {}
+) {
   return useQuery({
-    queryKey: ["leaderboard", page, limit],
-    queryFn: () => api.get<LeaderboardResult>("/users/leaderboard", { page, limit }),
+    queryKey: ["leaderboard", page, limit, filters],
+    queryFn: () => api.get<LeaderboardResult>("/users/leaderboard", { page, limit, ...filters }),
+    // Sinf almashganda sahifa sakramasin
+    placeholderData: (prev) => prev,
   })
 }
 

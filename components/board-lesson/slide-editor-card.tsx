@@ -146,12 +146,21 @@ export function SlideEditorCard({
             className={cn('size-5 shrink-0 text-muted-foreground transition-transform', !collapsed && 'rotate-180')}
           />
         </button>
-        <Button variant="ghost" size="icon" aria-label="Ko'rib chiqish" title="Doskada ko'rish" onClick={onPreview}>
+        {/* Telefonda yig'ilgan kartada nom o'qilsin — bu ikki tugma karta ochilganda chiqadi */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(collapsed && 'max-sm:hidden')}
+          aria-label="Ko'rib chiqish"
+          title="Doskada ko'rish"
+          onClick={onPreview}
+        >
           <Eye className="size-4.5" />
         </Button>
         <Button
           variant="ghost"
           size="icon"
+          className={cn(collapsed && 'max-sm:hidden')}
           aria-label="Nusxalash"
           title="Nusxalash"
           disabled={!canDuplicate}

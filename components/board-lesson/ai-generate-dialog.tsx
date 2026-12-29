@@ -80,6 +80,11 @@ function storeGrade(grade: number) {
   }
 }
 
+// Nusxalangan dars nomidagi "(nusxa)" AI mavzusiga aralashmasin
+function withoutCopySuffix(title: string) {
+  return title.replace(/(\s*\(nusxa\))+\s*$/i, '');
+}
+
 export interface AiRequestedCounts {
   slideCount: number;
   exerciseCount: number;
@@ -111,7 +116,7 @@ export function AiGenerateDialog({
 }) {
   const generate = useGenerateBoardLesson();
   const abortRef = useRef<AbortController | null>(null);
-  const [topic, setTopic] = useState(initialTopic ?? '');
+  const [topic, setTopic] = useState(() => withoutCopySuffix(initialTopic ?? ''));
   const [grade, setGrade] = useState<number | null>(
     () => initialGrade ?? (typeof window === 'undefined' ? null : readStoredGrade())
   );
@@ -204,7 +209,7 @@ export function AiGenerateDialog({
         onOpenChange(v);
       }}
     >
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className={cn('sm:max-w-xl', !pending && 'md:max-w-[min(56rem,calc(100%-2rem))] md:gap-5 md:p-6')}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="size-5 text-primary" /> AI bilan dars tuzish
@@ -233,245 +238,252 @@ export function AiGenerateDialog({
           </div>
         ) : (
           <div
-            className="-mx-1 flex max-h-[min(62svh,640px)] flex-col gap-4 overflow-y-auto px-1"
+            className="-mx-1 grid max-h-[calc(100svh-17rem)] gap-4 overflow-y-auto p-1 md:max-h-[calc(100svh-14rem)] md:grid-cols-2 md:gap-8"
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submit();
             }}
           >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ai-topic">
-                Mavzu <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="ai-topic"
-                value={topic}
-                maxLength={LESSON_LIMITS.titleMax}
-                onChange={(e) => {
-                  setTopic(e.target.value);
-                  clearField('topic');
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && submit()}
-                placeholder="Masalan: Oddiy kasrlarni qo'shish"
-                className="h-11 text-base"
-                aria-invalid={!!fields.topic || undefined}
-                autoFocus
-              />
-              {!topic.trim() && (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  Namuna:
-                  {TOPIC_EXAMPLES.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => {
-                        setTopic(example);
-                        clearField('topic');
-                      }}
-                      className="rounded-full bg-muted px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary"
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <FieldError
-                message={
-                  fields.topic ||
-                  (topic.trim() && topicTooShort ? `Kamida ${TOPIC_MIN} ta belgi yozing` : undefined)
-                }
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label id="ai-grade-label">
-                Sinf <span className="text-destructive">*</span>
-              </Label>
-              <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="radiogroup" aria-labelledby="ai-grade-label">
-                {GRADES.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    role="radio"
-                    aria-checked={grade === g}
-                    onClick={() => {
-                      setGrade(g);
-                      clearField('grade');
-                    }}
-                    className={cn(chip, grade === g ? 'border-primary bg-primary text-primary-foreground' : 'border-input')}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
-              <FieldError message={fields.grade} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ai-subject">
-                Fan <Optional />
-              </Label>
-              <Input
-                id="ai-subject"
-                value={subject}
-                maxLength={LESSON_LIMITS.subjectMax}
-                onChange={(e) => {
-                  setSubject(e.target.value);
-                  clearField('subject');
-                }}
-                placeholder="Fan nomini yozing yoki pastdan tanlang"
-                className="h-11 text-base"
-                aria-invalid={!!fields.subject || undefined}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {LESSON_SUBJECTS.map((name) => {
-                  const on = subject.trim().toLowerCase() === name.toLowerCase();
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setSubject(on ? '' : name);
-                        clearField('subject');
-                      }}
-                      className={cn(
-                        'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
-                        on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
-                      )}
-                    >
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-              <FieldError message={fields.subject} />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* Nima haqida */}
+            <div className="flex min-w-0 flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label>Slaydlar soni</Label>
-                <div className="flex gap-1.5">
-                  {SLIDE_COUNTS.map(({ n, hint }) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-pressed={slideCount === n}
-                      onClick={() => {
-                        setSlideCount(n);
-                        clearField('slideCount');
-                      }}
-                      className={cn(
-                        chip,
-                        'h-auto flex-1 flex-col gap-0 py-1.5',
-                        slideCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
-                      )}
-                    >
-                      <span className="text-base">{n}</span>
-                      <span className="text-[11px] font-medium opacity-70">{hint}</span>
-                    </button>
-                  ))}
-                </div>
-                <FieldError message={fields.slideCount} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>Mashqlar soni</Label>
-                <div className="flex gap-1.5">
-                  {EXERCISE_COUNTS.map(({ n, hint }) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-pressed={exerciseCount === n}
-                      onClick={() => {
-                        setExerciseCount(n);
-                        clearField('exerciseCount');
-                      }}
-                      className={cn(
-                        chip,
-                        'h-auto flex-1 flex-col gap-0 py-1.5',
-                        exerciseCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
-                      )}
-                    >
-                      <span className="text-base">{n}</span>
-                      <span className="text-[11px] font-medium opacity-70">{hint}</span>
-                    </button>
-                  ))}
-                </div>
-                <FieldError message={fields.exerciseCount} />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-input px-3.5 py-3">
-              <Label htmlFor="ai-images" className="flex flex-col items-start gap-0.5">
-                Rasmlar qo&apos;shilsin
-                <span className="text-xs font-normal text-muted-foreground">
-                  Mos surat topilgan slaydlarga qo&apos;yiladi, keyin almashtirishingiz mumkin
-                </span>
-              </Label>
-              <Switch id="ai-images" checked={withImages} onCheckedChange={setWithImages} />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="ai-notes">
-                  Qo&apos;shimcha istak <Optional />
+                <Label htmlFor="ai-topic">
+                  Mavzu <span className="text-destructive">*</span>
                 </Label>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {notes.length}/{NOTES_MAX}
-                </span>
+                <Input
+                  id="ai-topic"
+                  value={topic}
+                  maxLength={LESSON_LIMITS.titleMax}
+                  onChange={(e) => {
+                    setTopic(e.target.value);
+                    clearField('topic');
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && submit()}
+                  placeholder="Masalan: Oddiy kasrlarni qo'shish"
+                  className="h-11 text-base"
+                  aria-invalid={!!fields.topic || undefined}
+                  autoFocus
+                />
+                {!topic.trim() && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    Namuna:
+                    {TOPIC_EXAMPLES.map((example) => (
+                      <button
+                        key={example}
+                        type="button"
+                        onClick={() => {
+                          setTopic(example);
+                          clearField('topic');
+                        }}
+                        className="rounded-full bg-muted px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary"
+                      >
+                        {example}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <FieldError
+                  message={
+                    fields.topic ||
+                    (topic.trim() && topicTooShort ? `Kamida ${TOPIC_MIN} ta belgi yozing` : undefined)
+                  }
+                />
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {NOTE_IDEAS.map((idea) => {
-                  const on = notes.split(/\s*;\s*/).includes(idea);
-                  return (
+
+              <div className="flex flex-col gap-1.5">
+                <Label id="ai-grade-label">
+                  Sinf <span className="text-destructive">*</span>
+                </Label>
+                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11 md:grid-cols-6" role="radiogroup" aria-labelledby="ai-grade-label">
+                  {GRADES.map((g) => (
                     <button
-                      key={idea}
+                      key={g}
                       type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleNote(idea)}
-                      className={cn(
-                        'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                        on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
-                      )}
+                      role="radio"
+                      aria-checked={grade === g}
+                      onClick={() => {
+                        setGrade(g);
+                        clearField('grade');
+                      }}
+                      className={cn(chip, grade === g ? 'border-primary bg-primary text-primary-foreground' : 'border-input')}
                     >
-                      {on ? '✓ ' : '+ '}
-                      {idea}
+                      {g}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+                <FieldError message={fields.grade} />
               </div>
-              <Textarea
-                id="ai-notes"
-                value={notes}
-                maxLength={NOTES_MAX}
-                onChange={(e) => {
-                  setNotes(e.target.value);
-                  clearField('notes');
-                }}
-                rows={2}
-                placeholder="O'zingiz yozing yoki yuqoridan tanlang"
-                aria-invalid={!!fields.notes || undefined}
-              />
-              <FieldError message={fields.notes} />
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ai-subject">
+                  Fan <Optional />
+                </Label>
+                <Input
+                  id="ai-subject"
+                  value={subject}
+                  maxLength={LESSON_LIMITS.subjectMax}
+                  onChange={(e) => {
+                    setSubject(e.target.value);
+                    clearField('subject');
+                  }}
+                  placeholder="Fan nomini yozing yoki pastdan tanlang"
+                  className="h-11 text-base"
+                  aria-invalid={!!fields.subject || undefined}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {LESSON_SUBJECTS.map((name) => {
+                    const on = subject.trim().toLowerCase() === name.toLowerCase();
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          setSubject(on ? '' : name);
+                          clearField('subject');
+                        }}
+                        className={cn(
+                          'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                          on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
+                        )}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError message={fields.subject} />
+              </div>
             </div>
 
-            {error && (
-              <div
-                className="flex flex-wrap items-center gap-3 rounded-xl bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive"
-                role="alert"
-              >
-                <span className="min-w-0 flex-1">{error.message}</span>
-                {error.retryable && (
-                  <Button size="sm" variant="outline" onClick={submit} disabled={!canSubmit}>
-                    <RotateCcw className="size-3.5" /> Qayta urinish
-                  </Button>
-                )}
+            {/* Qanday bo'lsin */}
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label>Slaydlar soni</Label>
+                  <div className="flex gap-1.5">
+                    {SLIDE_COUNTS.map(({ n, hint }) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={slideCount === n}
+                        onClick={() => {
+                          setSlideCount(n);
+                          clearField('slideCount');
+                        }}
+                        className={cn(
+                          chip,
+                          'h-auto flex-1 flex-col gap-0 py-1.5',
+                          slideCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
+                        )}
+                      >
+                        <span className="text-base">{n}</span>
+                        <span className="text-[11px] font-medium opacity-70">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <FieldError message={fields.slideCount} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Mashqlar soni</Label>
+                  <div className="flex gap-1.5">
+                    {EXERCISE_COUNTS.map(({ n, hint }) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={exerciseCount === n}
+                        onClick={() => {
+                          setExerciseCount(n);
+                          clearField('exerciseCount');
+                        }}
+                        className={cn(
+                          chip,
+                          'h-auto flex-1 flex-col gap-0 py-1.5',
+                          exerciseCount === n ? 'border-primary bg-primary-soft text-primary' : 'border-input'
+                        )}
+                      >
+                        <span className="text-base">{n}</span>
+                        <span className="text-[11px] font-medium opacity-70">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <FieldError message={fields.exerciseCount} />
+                </div>
               </div>
+
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-input px-3.5 py-3">
+                <Label htmlFor="ai-images" className="flex flex-col items-start gap-0.5">
+                  Rasmlar qo&apos;shilsin
+                  <span className="text-xs font-normal text-muted-foreground">
+                    Mos surat topilgan slaydlarga qo&apos;yiladi, keyin almashtirishingiz mumkin
+                  </span>
+                </Label>
+                <Switch id="ai-images" checked={withImages} onCheckedChange={setWithImages} />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="ai-notes">
+                    Qo&apos;shimcha istak <Optional />
+                  </Label>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {notes.length}/{NOTES_MAX}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {NOTE_IDEAS.map((idea) => {
+                    const on = notes.split(/\s*;\s*/).includes(idea);
+                    return (
+                      <button
+                        key={idea}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleNote(idea)}
+                        className={cn(
+                          'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                          on ? 'border-primary bg-primary-soft text-primary' : 'border-input hover:border-primary/40'
+                        )}
+                      >
+                        {on ? '✓ ' : '+ '}
+                        {idea}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Textarea
+                  id="ai-notes"
+                  value={notes}
+                  maxLength={NOTES_MAX}
+                  onChange={(e) => {
+                    setNotes(e.target.value);
+                    clearField('notes');
+                  }}
+                  rows={3}
+                  placeholder="O'zingiz yozing yoki yuqoridan tanlang"
+                  aria-invalid={!!fields.notes || undefined}
+                />
+                <FieldError message={fields.notes} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Xato aylantiriladigan qismdan tashqarida — doim ko'rinadi */}
+        {!pending && error && (
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-xl bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive"
+            role="alert"
+          >
+            <span className="min-w-0 flex-1">{error.message}</span>
+            {error.retryable && (
+              <Button size="sm" variant="outline" onClick={submit} disabled={!canSubmit}>
+                <RotateCcw className="size-3.5" /> Qayta urinish
+              </Button>
             )}
           </div>
         )}
 
         {!pending && (
-          <DialogFooter className="items-center sm:justify-between">
+          <DialogFooter className="items-center sm:justify-between md:-mx-6 md:-mb-6 md:px-6">
             <p className="text-sm text-muted-foreground">
               {missing ? (
                 <>Yaratish uchun {missing}</>

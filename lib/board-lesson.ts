@@ -205,7 +205,8 @@ export function starsForAttempts(wrongAttempts: number, revealed: boolean) {
 
 // AI qoralamasini muharrir qabul qiladigan holatga keltirish: uzunliklar qirqiladi,
 // noma'lum belgi/rang tashlanadi, variantlar 2–4 ta, correctIndex chegarada.
-// AI rasm yuklamaydi — slaydlar faqat matnli, rasmlar olib tashlanadi.
+// Slayd rasmi faqat backend o'z serverimizga saqlagan bo'lsa qabul qilinadi, matn ichidagi
+// rasmlar olib tashlanadi.
 // Matn (HTML) qirqilmaydi — teg o'rtasidan kesilib buzilardi; uzunlikni backend cheklaydi.
 export function normalizeDraft(draft: BoardLessonDraft) {
   const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -213,6 +214,8 @@ export function normalizeDraft(draft: BoardLessonDraft) {
     toHtml(typeof v === 'string' ? v : '')
       .replace(/<img\b[^>]*>/gi, '')
       .trim();
+  const ownImage = (v: unknown) =>
+    typeof v === 'string' && /^\/uploads\/board-lessons\/[\w.-]+$/.test(v) ? v : null;
   const themeOk = (t: unknown): t is LessonThemeKey => typeof t === 'string' && t in LESSON_THEMES;
 
   const slides: BoardLessonSlide[] = (draft.slides ?? [])
@@ -220,8 +223,8 @@ export function normalizeDraft(draft: BoardLessonDraft) {
     .map((s) => ({
       title: clip(s.title, LESSON_LIMITS.slideTitleMax),
       body: isRichTextEmpty(noImages(s.body)) ? '' : noImages(s.body),
-      image: null,
-      layout: 'text' as const,
+      image: ownImage(s.image),
+      layout: ownImage(s.image) ? ('split' as const) : ('text' as const),
       icon: s.icon && LESSON_ICONS[s.icon] ? s.icon : 'lightbulb',
       theme: themeOk(s.theme) ? s.theme : null,
     }))

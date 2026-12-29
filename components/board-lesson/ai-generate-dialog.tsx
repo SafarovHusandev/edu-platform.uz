@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -118,6 +119,7 @@ export function AiGenerateDialog({
   const [slideCount, setSlideCount] = useState(6);
   const [exerciseCount, setExerciseCount] = useState(5);
   const [notes, setNotes] = useState('');
+  const [withImages, setWithImages] = useState(true);
   const [error, setError] = useState<AiErrorInfo | null>(null);
   const [step, setStep] = useState(0);
 
@@ -169,6 +171,7 @@ export function AiGenerateDialog({
           slideCount,
           exerciseCount,
           notes: notes.trim() || undefined,
+          withImages,
         },
         signal: controller.signal,
       },
@@ -395,6 +398,16 @@ export function AiGenerateDialog({
                 </div>
                 <FieldError message={fields.exerciseCount} />
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-input px-3.5 py-3">
+              <Label htmlFor="ai-images" className="flex flex-col items-start gap-0.5">
+                Rasmlar qo&apos;shilsin
+                <span className="text-xs font-normal text-muted-foreground">
+                  Mos surat topilgan slaydlarga qo&apos;yiladi, keyin almashtirishingiz mumkin
+                </span>
+              </Label>
+              <Switch id="ai-images" checked={withImages} onCheckedChange={setWithImages} />
             </div>
 
             <div className="flex flex-col gap-1.5">

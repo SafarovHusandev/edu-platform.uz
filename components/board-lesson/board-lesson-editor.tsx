@@ -145,7 +145,7 @@ function scrollToCard(id: string) {
 type Preview = { kind: 'slide' | 'exercise'; index: number } | null;
 
 // AI qoralamasi muharrirga tushgach: so'ralgan va olingan sonlar (banner uchun)
-type AiDraftNotice = { slides: number; exercises: number } & AiRequestedCounts;
+type AiDraftNotice = { slides: number; exercises: number; images: number } & AiRequestedCounts;
 
 export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson; autoOpenAi?: boolean }) {
   const router = useRouter();
@@ -196,6 +196,7 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
       toast.error("AI bo'sh natija qaytardi. Mavzuni aniqroq yozib, qayta urinib ko'ring");
       return;
     }
+    const images = d.slides.filter((s) => s.image).length;
     if (d.title) setTitle(d.title);
     if (d.subject) setSubject(d.subject);
     if (d.grade) setGrade(String(d.grade));
@@ -209,10 +210,12 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
     setExpanded(new Set([slideItems[0]?.key, exerciseItems[0]?.key].filter(Boolean) as string[]));
     setErrors({});
     setTitleError(null);
-    setAiNotice({ ...requested, slides: d.slides.length, exercises: d.exercises.length });
+    setAiNotice({ ...requested, slides: d.slides.length, exercises: d.exercises.length, images });
     touch();
     toast.success(`Tayyor: ${d.slides.length} ta slayd, ${d.exercises.length} ta mashq`, {
-      description: "Tekshirib chiqing, kerak bo'lsa rasm qo'shing va saqlang",
+      description: images
+        ? `${images} ta slaydga rasm qo'yildi. Tekshirib chiqing va saqlang`
+        : "Tekshirib chiqing, kerak bo'lsa rasm qo'shing va saqlang",
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -474,8 +477,10 @@ export function BoardLessonEditor({ lesson, autoOpenAi }: { lesson?: BoardLesson
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="font-semibold text-foreground">AI qoralamasi — tekshirib, keyin saqlang</p>
             <p className="text-sm text-muted-foreground">
-              Faktlar va to&apos;g&apos;ri javoblarni ko&apos;zdan kechiring. Slaydlarga rasmni qo&apos;lda
-              qo&apos;shishingiz mumkin.
+              Faktlar va to&apos;g&apos;ri javoblarni ko&apos;zdan kechiring.{' '}
+              {aiNotice.images
+                ? `${aiNotice.images} ta slaydga rasm avtomatik tanlandi (Pixabay) — mavzuga mosligini tekshiring, kerak bo'lsa almashtiring.`
+                : "Slaydlarga rasmni qo'lda qo'shishingiz mumkin."}
             </p>
             {(aiNotice.slides < aiNotice.slideCount || aiNotice.exercises < aiNotice.exerciseCount) && (
               <p className="flex items-center gap-1.5 text-sm font-medium text-gold-foreground">

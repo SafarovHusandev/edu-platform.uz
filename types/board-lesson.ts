@@ -75,6 +75,8 @@ export interface BoardLessonGenerateRequest {
   slideCount: number;
   exerciseCount: number;
   notes?: string;
+  // Slaydlarga surat qo'shish (mos surat topilmasa slayd rasmsiz qoladi)
+  withImages?: boolean;
 }
 
 export interface BoardLessonDraft {

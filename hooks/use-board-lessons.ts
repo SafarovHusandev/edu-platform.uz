@@ -115,8 +115,8 @@ export function useDuplicateBoardLesson() {
   });
 }
 
-// AI (Gemini) dars qoralamasini tuzadi — natija muharrirga tushadi, BAZAGA SAQLANMAYDI,
-// shuning uchun query cache'ga ham yozilmaydi. Gemini band bo'lsa server o'zi qayta
+// AI (Claude) dars qoralamasini tuzadi — natija muharrirga tushadi, BAZAGA SAQLANMAYDI,
+// shuning uchun query cache'ga ham yozilmaydi. Claude band bo'lsa server o'zi qayta
 // urinadi, shuning uchun javob 2 daqiqagacha kelishi mumkin.
 export const GENERATE_TIMEOUT_MS = 130_000;
 
@@ -196,7 +196,7 @@ export function aiErrorInfo(error: unknown): AiErrorInfo {
     const message =
       error.message.trim() || AI_FALLBACK_MESSAGES[error.status] || 'AI darsni tuza olmadi';
     if (error.status === 429) {
-      // Endi faqat AI provayder (Gemini) kvotasi tugaganda keladi
+      // Endi faqat AI provayder (Claude) limiti tugaganda keladi
       const minutes = error.retryAfter ? Math.max(1, Math.ceil(error.retryAfter / 60)) : null;
       return {
         message: minutes ? `${message}. ${minutes} daqiqadan so'ng urinib ko'ring` : message,

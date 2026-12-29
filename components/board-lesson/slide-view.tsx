@@ -1,6 +1,6 @@
 'use client';
 
-import { createElement } from 'react';
+import { createElement, useLayoutEffect, useRef } from 'react';
 import { Star } from 'lucide-react';
 import { RichText } from '@/components/live-quiz/rich-text';
 import { LESSON_ICONS, lessonTheme } from '@/lib/board-lesson';
@@ -70,32 +70,93 @@ export function LessonIcon({
   return entry ? createElement(entry.icon, { className, strokeWidth }) : null;
 }
 
+// Slayd o'lchamlari --slide-fit (0.5–1) ga ko'paytiriladi: kontent ekranga scroll'siz sig'masa kichrayadi
+const MIN_FIT = 0.5;
+const FIT_STEPS = 6;
+
+function useSlideFit(enabled: boolean, slide: BoardLessonSlide) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const content = contentRef.current;
+    if (!enabled || !box || !content) return;
+    let frame = 0;
+
+    const fits = (scale: number) => {
+      box.style.setProperty('--slide-fit', String(scale));
+      const style = getComputedStyle(box);
+      const free = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return content.offsetHeight < free;
+    };
+    const fit = () => {
+      // Telefon va planshetda sahifa odatdagidek aylantiriladi
+      if (!window.matchMedia('(min-width: 1024px)').matches) {
+        box.style.removeProperty('--slide-fit');
+        return;
+      }
+      if (fits(1)) return;
+      let lo = MIN_FIT;
+      let hi = 1;
+      for (let i = 0; i < FIT_STEPS; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid;
+        else hi = mid;
+      }
+      fits(lo);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+
+    fit();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(box);
+    // Rasm va shrift yuklangach balandlik o'zgaradi (load bubble qilmaydi — capture)
+    box.addEventListener('load', schedule, true);
+    document.fonts?.ready.then(schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      box.removeEventListener('load', schedule, true);
+    };
+  }, [enabled, slide]);
+
+  return { boxRef, contentRef };
+}
+
 export function SlideView({
   slide,
   lessonThemeKey,
   className,
+  fit = false,
 }: {
   slide: BoardLessonSlide;
   lessonThemeKey?: LessonThemeKey | null;
   className?: string;
+  // Doska: kontent balandligi ekranga moslanadi (ota element balandligi cheklangan bo'lishi kerak)
+  fit?: boolean;
 }) {
   const t = lessonTheme(slide.theme ?? lessonThemeKey);
   const hasIcon = !!(slide.icon && LESSON_ICONS[slide.icon]);
   const image = toServerUrl(slide.image);
   const layout = slide.layout === 'text' || !image ? 'text' : slide.layout;
+  const { boxRef, contentRef } = useSlideFit(fit, slide);
 
   const heading = (slide.title || hasIcon) && (
     <div className={cn('flex items-center gap-5', layout === 'image' && 'justify-center')}>
       {hasIcon && (
         <span
-          className="lesson-bob flex size-[clamp(4rem,7vw,6.5rem)] shrink-0 items-center justify-center rounded-[28%] shadow-[0_10px_0_rgb(0_0_0/0.2)]"
+          className="lesson-bob flex size-[calc(clamp(3.5rem,5vw,5.5rem)*var(--slide-fit,1))] shrink-0 items-center justify-center rounded-[28%] shadow-[0_8px_0_rgb(0_0_0/0.2)]"
           style={{ backgroundColor: t.accent }}
         >
           <LessonIcon name={slide.icon} className="size-[55%] text-[#1B1B3A]" strokeWidth={2.2} />
         </span>
       )}
       {slide.title && (
-        <h2 className="font-heading text-[clamp(2.25rem,4.4vw,4.75rem)] font-bold leading-[1.08] text-balance drop-shadow-[0_3px_0_rgb(0_0_0/0.18)]">
+        <h2 className="min-w-0 font-heading text-[calc(clamp(1.6rem,2.9vw,3.5rem)*var(--slide-fit,1))] font-bold leading-[1.15] text-balance wrap-break-word drop-shadow-[0_3px_0_rgb(0_0_0/0.18)]">
           {slide.title}
         </h2>
       )}
@@ -104,42 +165,48 @@ export function SlideView({
 
   const body = !isRichTextEmpty(slide.body) && <RichText text={slide.body} variant="slide" />;
 
-  if (layout === 'image') {
-    return (
-      <div className={cn('flex h-full flex-col items-center justify-center gap-6 text-center', className)}>
-        {heading}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={image}
-          alt=""
-          className="max-h-[52vh] max-w-full rounded-[28px] border-[6px] border-white/90 object-contain shadow-2xl"
-        />
-        {body && <div className="max-w-5xl">{body}</div>}
-      </div>
-    );
-  }
+  const picture = (maxHeight: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={image}
+      alt=""
+      className={cn(
+        'mx-auto max-w-full rounded-[28px] border-[6px] border-white/90 object-contain shadow-2xl',
+        maxHeight
+      )}
+    />
+  );
 
-  if (layout === 'split') {
-    return (
-      <div className={cn('grid h-full items-center gap-10 lg:grid-cols-[1.1fr_1fr]', className)}>
-        <div className="flex min-w-0 flex-col gap-6">
-          {heading}
-          {body}
-        </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={image}
-          alt=""
-          className="mx-auto max-h-[62vh] max-w-full rotate-[1.5deg] rounded-[28px] border-[6px] border-white/90 object-contain shadow-2xl"
-        />
-      </div>
-    );
-  }
-
+  // Sarlavha butun kenglikda tepada, pastida kontent — uzun sarlavha matnni siqib qo'ymaydi
   return (
-    <div className={cn('mx-auto flex h-full w-full max-w-6xl flex-col justify-center gap-7', className)}>
-      {heading}
-      {body}
+    <div
+      ref={boxRef}
+      className={cn('flex h-full min-h-0 w-full flex-col', fit && 'px-2 py-4 sm:px-6 lg:overflow-y-auto', className)}
+    >
+      <div
+        ref={contentRef}
+        className={cn(
+          'm-auto flex shrink-0 flex-col gap-[calc(clamp(1.25rem,2.2vw,2.5rem)*var(--slide-fit,1))]',
+          // Matnli slayd: eng uzun qator kengligida, o'rtada — ekran kengligi yetsa qator bo'linmaydi
+          layout === 'text' ? 'w-fit max-w-full' : 'w-full',
+          layout === 'image' && 'items-center text-center'
+        )}
+      >
+        {heading}
+        {layout === 'split' && (
+          <div className={cn('grid items-center gap-8 lg:gap-12', body && 'lg:grid-cols-[1.15fr_1fr]')}>
+            {body && <div className="min-w-0">{body}</div>}
+            {picture('max-h-[calc(58vh*var(--slide-fit,1))]')}
+          </div>
+        )}
+        {layout === 'image' && (
+          <>
+            {picture('max-h-[calc(56vh*var(--slide-fit,1))]')}
+            {body && <div className="max-w-5xl">{body}</div>}
+          </>
+        )}
+        {layout === 'text' && body}
+      </div>
     </div>
   );
 }

@@ -190,7 +190,12 @@ function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
   const maxStars = exercises.length * 3;
 
   return (
-    <BoardLayout exitHref={LIST_HREF} controls={soundButton} className="isolate bg-transparent">
+    <BoardLayout exitHref={LIST_HREF} controls={soundButton} className={cn(
+        'isolate bg-transparent',
+        // Slayd bir ekranga sig'adi: tugmalar doim ko'rinib turadi, sahifa aylanmaydi
+        phase === 'slides' && 'lg:h-svh lg:overflow-hidden'
+      )}
+    >
       <LessonBackdrop theme={lesson.theme} className="fixed inset-0 -z-10" />
       <Confetti ref={confetti} />
 
@@ -238,8 +243,8 @@ function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
       )}
 
       {phase === 'slides' && slides[slideIndex] && (
-        <div className="flex flex-1 flex-col gap-6" {...swipe}>
-          <div className="flex items-center gap-3 pr-0 text-lg text-white/75 lg:pr-80">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 lg:-mt-20 lg:gap-3" {...swipe}>
+          <div className="flex items-center gap-3 pr-0 text-lg text-white/75 lg:min-h-16 lg:pr-80">
             <span className="min-w-0 flex-1 truncate font-semibold">{lesson.title}</span>
             {!!slides[slideIndex].quiz?.length && (
               <button
@@ -256,11 +261,11 @@ function LessonPlayer({ lesson }: { lesson: BoardLesson }) {
           <div
             key={slideIndex}
             className={cn(
-              'flex min-h-0 flex-1 flex-col justify-center px-2 sm:px-6',
+              'flex min-h-0 flex-1 flex-col',
               direction === 'next' ? 'lesson-enter-next' : 'lesson-enter-prev'
             )}
           >
-            <SlideView slide={slides[slideIndex]} lessonThemeKey={lesson.theme} />
+            <SlideView slide={slides[slideIndex]} lessonThemeKey={lesson.theme} fit />
           </div>
           <div className="flex items-center justify-between gap-4">
             <button

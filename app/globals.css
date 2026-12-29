@@ -825,7 +825,7 @@
 /* ---------- Interaktiv dars (Super-ustoz → doska) ---------- */
 .live-md-slide {
   --live-md-img-max: 40vh;
-  font-size: clamp(1.4rem, 2.3vw, 2.6rem);
+  font-size: calc(clamp(1.4rem, 2vw, 2.6rem) * var(--slide-fit, 1));
   font-weight: 500;
   line-height: 1.4;
 }
@@ -849,6 +849,13 @@
 .live-md-slide code {
   background: rgb(0 0 0 / 0.25);
   color: inherit;
+}
+/* Qator ichidagi kod o'rtasidan bo'linmaydi (faqat o'zi qatordan uzun bo'lsa) */
+.live-md-slide :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @keyframes lesson-blob {
